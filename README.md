@@ -19,9 +19,9 @@
 > - Perform data preprocessing if necessary.
 > - Clearly explain the criteria used to evaluate the results and their relevance.
 > - Use at least four prediction methods, including:
-> - At least one interpretable method,
-> - One ensemble method,
-> - One neural network-based method.
+>   - At least one interpretable method,
+>   - One ensemble method,
+>   - One neural network-based method.
 > - Primarily use methods covered in the course, but you may include additional methods if you justify their relevance
 > 
 > ### Deliverables
