@@ -4,4 +4,10 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "great-tables>=1.1.0",
+    "pandas>=3.0.6",
+    "plotnine>=0.15.8",
+    "polars>=2.0.0",
+    "scikit-learn>=1.9.1",
+]
