@@ -1,5 +1,13 @@
 # Projet ASL
 
+## Datasets
+
+From <https://archive.ics.uci.edu/>:
+
+-   Consommateurs : https://archive.ics.uci.edu/dataset/468/online+shoppers+purchasing+intention+dataset
+-   Champignons : https://archive.ics.uci.edu/dataset/73/mushroom
+-   Être riche ou ne pas être riche, telle est la question : https://archive.ics.uci.edu/dataset/20/census+income
+
 ## Guidelines
 
 > The project must be completed in pairs or groups of three.
@@ -26,7 +34,7 @@
 > 
 > ### Deliverables
 > 
-> By January 9, 2026, you must submit via the provided link: A report of up to 6 pages and an executable Google Colab Notebook that reproduces the results described in the report.
+> By Decembre 23, 2026, you must submit via the provided link: A report of up to 6 pages and an executable Google Colab Notebook that reproduces the results described in the report.
 > 
 > ### Report
 > 
