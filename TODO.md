@@ -1,8 +1,8 @@
 # TODO - Projet ASL
 
 Sujet : détecter les paragraphes écrits par des LLMs (humain vs IA), sur un corpus
-construit par nos soins (textes humains par thème + contreparties générées par
-7 modèles).
+construit par nos soins : 2 004 articles humains (BBC 2017-2021 et Le Monde
+2012-2018, six thèmes) et leurs contreparties générées par 8 modèles.
 
 ## 1. Formation des groupes
 - [x] Trouver un partenaire ou former un groupe de 2-3 personnes (Baptiste Yzern, Jean Lavallée)
@@ -10,7 +10,7 @@ construit par nos soins (textes humains par thème + contreparties générées p
 - **Deadline : 15 novembre 2026**
 
 ## 2. Choix du dataset
-- [x] Identifier un dataset intéressant avec au moins 10 variables et 500 observations (corpus humain/IA, 20 variables stylométriques, ~8 000 textes)
+- [x] Identifier un dataset intéressant avec au moins 10 variables et 500 observations (corpus humain/IA, 10 à 15 variables stylométriques parmi 20, ~18 000 textes)
 - [ ] Comprendre le dataset et justifier la pertinence d'appliquer du machine learning
 - [x] Éviter les datasets trop simples/classiques (MNIST, Iris, Boston Housing, etc.)
 - [x] Source suggérée : https://archive.ics.uci.edu/ (non retenue : corpus construit)
@@ -19,18 +19,22 @@ construit par nos soins (textes humains par thème + contreparties générées p
 
 ## 2 bis. Construction du corpus
 - [x] Structurer le dépôt (`codes/`, `data/`, `notebooks/`, `output/`, `paper/`)
-- [ ] Choisir la source des textes humains et les thèmes (`codes/build_human_corpus.py`)
-- [ ] Obtenir les clés : SSP Cloud, Gemini API, serveur PSE, OpenAI, Anthropic (`.env`)
-- [ ] Renseigner le modèle du serveur PSE dans `codes/config.py`
-- [ ] Tester chaque générateur sur 5 textes (`--limit 5`) et relire les sorties
-- [ ] Générer les ~1 000 contreparties par modèle
+- [x] Choisir la source des textes humains et les thèmes (BBC + Le Monde, `codes/build_human_corpus.py`)
+- [x] Télécharger et échantillonner les 2 004 textes humains
+- [x] Obtenir les clés SSP Cloud et Gemini API (`.env`)
+- [ ] Obtenir les clés OpenAI et Anthropic (dans un second temps)
+- [x] Choisir les modèles du serveur PSE (Ministral 3 14B Reasoning, Llama 3.1 8B)
+- [ ] Télécharger les deux GGUF sur le serveur PSE et y cloner le dépôt
+- [x] Tester les 4 générateurs gratuits par API sur 2 textes par langue
+- [ ] Choisir entre 10 et 15 variables parmi les 20 du README (Baptiste)
+- [ ] Générer les 2 004 contreparties par modèle
 - [ ] Contrôler le corpus : longueurs, textes rejetés, refus, doublons
-- [ ] Rendre le dépôt (ou au moins `data/`) public avant le rendu, pour que le Colab puisse le cloner
+- [ ] Donner au professeur l'accès au dépôt (ou le rendre public) avant le rendu, pour que le Colab puisse le cloner
 
 ## 3. Préprocessing des données
 - [ ] Charger et explorer le dataset
 - [ ] Analyser les statistiques descriptives
-- [ ] Calculer les 20 variables stylométriques (`codes/features.py`)
+- [ ] Calculer les variables stylométriques retenues (`codes/features.py`)
 - [ ] Construire la représentation TF-IDF
 - [ ] Gérer les valeurs manquantes (écart-type de longueur des phrases sur une phrase)
 - [ ] Gérer les outliers si nécessaire
@@ -49,9 +53,8 @@ construit par nos soins (textes humains par thème + contreparties générées p
 - [ ] Comparer les performances des modèles
 - [ ] Courbe F1 en fonction de la taille du set d'entraînement
 - [ ] Courbe F1 en fonction du nombre de phrases (1, 2, 3, …, paragraphe entier)
-- [ ] F1 par thème
+- [ ] F1 par thème et par langue
 - [ ] Généralisation à un générateur absent de l'entraînement (leave-one-generator-out)
-- [ ] Comparaison avec un détecteur externe (Pangram ou autre) sur un sous-échantillon du test
 - [ ] Analyser les résultats
 
 ## 6. Visualisation
@@ -61,7 +64,8 @@ construit par nos soins (textes humains par thème + contreparties générées p
 
 ## 7. Rapport (max 6 pages, PDF)
 - [x] Titre + noms des auteurs (page 1)
-- [ ] Introduction et présentation du dataset
+- [x] Premier jet de l'introduction (cinq références)
+- [ ] Présentation du dataset
 - [ ] Justification du problème de prédiction supervisée
 - [ ] Description du preprocessing
 - [ ] Description des méthodes utilisées
@@ -69,7 +73,7 @@ construit par nos soins (textes humains par thème + contreparties générées p
 - [ ] Conclusion
 - [x] Rédaction en anglais ou français (anglais)
 - [ ] Utiliser LaTeX pour les formules mathématiques
-- [x] Taille de police 12
+- [x] Taille de police 12, deux colonnes
 - [ ] Fichier < 1 MB (images pas trop lourdes)
 - [ ] **Aucun code dans le rapport**
 - [x] Mentionner si le projet est réutilisé pour un autre cours (note de titre : non)

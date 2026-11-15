@@ -26,4 +26,13 @@ wheels/
 *.out
 *.synctex.gz
 *.toc
-paper/main.pdf
+
+# PDF files: never versioned (the compiled report lives on Overleaf), except the
+# figures, which paper/main.tex includes and scripts/overleaf_sync.sh mirrors
+# to Overleaf (an ignored file is never mirrored).
+*.pdf
+!output/figures/*.pdf
+
+# Claude Code: instructions and local traces stay out of the repository
+CLAUDE.md
+.claude/

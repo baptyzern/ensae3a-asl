@@ -64,12 +64,67 @@ From <https://archive.ics.uci.edu/>:
 
 ## Project: detecting LLM-generated paragraphs
 
-We build a corpus of human-written English paragraphs on several themes, ask
-seven LLMs to write a counterpart of each (same title, theme and length), and
-compare four classifiers seen in the course on the task "human or AI?". The
-analyses cover the size of the training set, the number of sentences given to
-the classifier, the theme, generators unseen in training, and a comparison
-with a commercial detector.
+We build a corpus of 2,004 human-written news paragraphs (150-300 words), half
+in English (BBC News, 2017-2021) and half in French (Le Monde, 2012-2018),
+spread evenly over six themes: economy, politics, health, science, culture and
+sport. Eight LLMs write a counterpart of each paragraph from its title, theme
+and length only. We then compare four classifiers seen in the course on the
+task "human or AI?". The analyses cover the size of the training set, the
+number of sentences given to the classifier, the theme, the language, and
+generators unseen in training.
+
+### Generators
+
+| Key (`data/texts/<key>/`) | Model | Where it runs | Cost |
+|---|---|---|---|
+| `gemma4-26b` | Gemma 4 26B-A4B | SSP Cloud | free |
+| `qwen3.6-35b` | Qwen 3.6 35B-A3B | SSP Cloud | free |
+| `qwen3.8-27b` | Qwen 3.8 27B | SSP Cloud | free |
+| `gemma4-31b` | Gemma 4 31B | Gemini API, free tier | free |
+| `ministral3-14b` | Ministral 3 14B Reasoning (GGUF Q4_K_M) | PSE server, L4 | free |
+| `llama3.1-8b` | Llama 3.1 8B Instruct (GGUF Q4_K_M) | PSE server, L4 | free |
+| `gpt-6-luna` | gpt-6-luna | OpenAI API | paid, later |
+| `claude-haiku-5.5` | Claude Haiku 5.5 | Anthropic API | paid, later |
+
+Every generator may reason before writing; only the final text is kept
+(`codes/textnorm.py`), and the raw output is logged in
+`data/metadata/generations/<model>.jsonl`.
+
+### Stylometric variables
+
+Twenty candidate variables, all rates or means so that they keep their meaning
+on a single sentence as on a full paragraph. We keep ten to fifteen of them.
+Definitions in `codes/features.py`.
+
+| # | Variable | Definition |
+|---|---|---|
+| | **A. Length and rhythm** | |
+| 1 | `mean_sentence_length` | mean number of words per sentence |
+| 2 | `sd_sentence_length` | standard deviation of sentence length ("burstiness": humans vary more) |
+| 3 | `mean_word_length` | mean number of characters per word |
+| 4 | `share_long_words` | share of words with 7 letters or more |
+| | **B. Vocabulary** | |
+| 5 | `mattr` | type-token ratio averaged over 50-word windows (robust to length) |
+| 6 | `hapax_share` | share of word types that appear exactly once |
+| 7 | `function_word_share` | share of function words (the, of, and / le, de, et) |
+| 8 | `llm_marker_rate` | words that LLMs overuse (delve, pivotal, tapestry...) per 100 words |
+| | **C. Punctuation** | |
+| 9 | `commas_per_sentence` | commas per sentence |
+| 10 | `dash_rate` | em and en dashes per 100 words |
+| 11 | `colon_semicolon_rate` | colons and semicolons per 100 words |
+| 12 | `parenthesis_rate` | opening parentheses per 100 words |
+| 13 | `quote_rate` | quotation marks per 100 words (reported speech is common in human news) |
+| 14 | `question_exclamation_share` | share of sentences ending with ? or ! |
+| | **D. Style** | |
+| 15 | `first_person_rate` | first-person pronouns per 100 words |
+| 16 | `digit_rate` | tokens containing a digit per 100 words (dates, amounts, scores) |
+| 17 | `capitalised_rate` | capitalised words not starting a sentence per 100 words (proper nouns) |
+| 18 | `contraction_rate` | contractions (don't, it's / l', qu') per 100 words |
+| 19 | `flesch_reading_ease` | Flesch reading-ease score (`textstat`) |
+| 20 | `connector_rate` | share of sentences starting with a connector (Moreover, Furthermore / En outre, Par ailleurs) |
+
+Optional, beyond the course: the perplexity of the text under a small language
+model (GPT-2), the signal used by zero-shot detectors.
 
 ### Repository layout
 
@@ -77,7 +132,7 @@ with a commercial detector.
 |------|---------|
 | `codes/` | Python modules: corpus construction, generation, segmentation, features |
 | `data/texts/<source>/<text_id>.txt` | The corpus: `human/` and one folder per generator, one plain-text paragraph per file |
-| `data/metadata/` | `human.csv` (theme, title, origin of each human text), `generations.jsonl` (log of every API call) |
+| `data/metadata/` | `human.csv` (theme, title, origin of each human text), `generations/<model>.jsonl` (log of every API call) |
 | `notebooks/ensae3a_asl.ipynb` | The Colab notebook: reproduces every figure and table of the report, without any API call |
 | `output/figures/`, `output/tables/` | Figures (PDF only) and LaTeX tables written by the notebook |
 | `paper/` | The report: `main.tex` on `_template.tex`, bibliography in `references.bib` |
@@ -93,12 +148,33 @@ uv sync                                    # install the environment
 cp .env.example .env                       # then fill in the API keys
 uv run python codes/build_human_corpus.py  # sample the human texts
 uv run python codes/generate_ai_texts.py --list-models sspcloud
-uv run python codes/generate_ai_texts.py --model gemma4-26b --limit 5   # test run
-uv run python codes/generate_ai_texts.py --model gemma4-26b             # full run, resumable
+uv run python codes/generate_ai_texts.py --model gemma4-26b --language fr --limit 2   # test run
+uv run python codes/generate_ai_texts.py --model gemma4-26b --workers 4                 # full run, resumable
 ```
 
 Generators are declared in `codes/config.py`. The script skips texts already
 generated, so an interrupted run restarts where it stopped.
+
+### PSE server
+
+The PSE server (one NVIDIA L4, 24 GB) serves GGUF models with the portable
+`llama-server` of llama.cpp, on `127.0.0.1` only: the generation script runs on
+the server itself, from a clone of this repository, with
+`PSE_BASE_URL=http://127.0.0.1:8080/v1` in its `.env`. One model is served at a
+time; `--jinja` makes the server return the reasoning apart from the text, and
+each of the `--parallel` slots gets `-c / --parallel` tokens of context.
+
+```powershell
+# Ministral 3 14B Reasoning (mistralai/Ministral-3-14B-Reasoning-2512-GGUF, 8.2 GB)
+H:\tools\llama.cpp\llama-server.exe -m H:\models\Ministral-3-14B-Reasoning-2512-Q4_K_M.gguf `
+  -ngl 99 -c 65536 --parallel 4 --jinja --host 127.0.0.1 --port 8080
+python codes/generate_ai_texts.py --model ministral3-14b --workers 4
+
+# Llama 3.1 8B Instruct (bartowski/Meta-Llama-3.1-8B-Instruct-GGUF, 4.9 GB)
+H:\tools\llama.cpp\llama-server.exe -m H:\models\Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf `
+  -ngl 99 -c 32768 --parallel 8 --jinja --host 127.0.0.1 --port 8080
+python codes/generate_ai_texts.py --model llama3.1-8b --workers 8
+```
 
 ### Compiling the report
 
