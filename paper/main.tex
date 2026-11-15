@@ -23,7 +23,7 @@
 
 \begin{document}
 
-\title{Human or machine? Detecting LLM-generated paragraphs with classical statistical learning\thanks{\footnotesize{Applied Statistical Learning, ENSAE, third year, 2026--2027. No part of this project has been or will be used for another course.}}}
+\title{Human or machine? Detecting LLM-generated texts with classical statistical learning\thanks{\footnotesize{Applied Statistical Learning, ENSAE, third year, 2026--2027. No part of this project has been or will be used for another course.}}}
 
 \author{Baptiste Yzern\thanks{ENSAE. Email: \href{mailto:baptiste.yzern@ensae.fr}{baptiste.yzern@ensae.fr}.}
 \\[-3pt]
@@ -40,10 +40,6 @@
 \begin{@twocolumnfalse}
 \maketitle
 \thispagestyle{empty}
-\begin{abstract}
-Abstract to come.
-\end{abstract}
-\vspace{1em}
 \end{@twocolumnfalse}
 ]
 \singlespacing
@@ -51,35 +47,37 @@ Abstract to come.
 \section{Introduction}
 \label{sec:introduction}
 
-Large language models (LLMs) now write a growing share of the texts that circulate in schools, newsrooms and scientific journals. Telling a human paragraph from a machine-written one has become a practical question for teachers and editors, and a methodological one for researchers who use text as data, since a corpus collected today may already mix the two.
+The Thélyson Orélien case highlighted the importance of having effective and accurate tools for detecting IA-generated texts. Distinguishing a human-written paragraph from a machine-written one has become a practical question for professors and editors alike, as well as a methodological one for researchers who use text as data.
 
-Two families of detectors address the question. The first trains a supervised classifier on texts whose author is known. The detector of Pangram \citep{emi2024pangram} pairs each of some 28 million human documents, drawn from ten domains, with a ``mirror'' written by one of eight LLMs on the same topic and at the same length; a transformer trained on these pairs, then retrained on its own false positives, reaches 99\% accuracy on a held-out benchmark. Ghostbuster \citep{verma2024ghostbuster} shows that a much lighter model can go far: a regularised logistic regression on features built from the token probabilities of weaker language models reaches an F1 score of 99.0 on the domains it was trained on and 97.0 on others. The second family needs no training data. Binoculars \citep{hans2024binoculars} compares the perplexity of a text under one language model with its cross-perplexity under a second one, and detects over 90\% of ChatGPT texts at a false-positive rate of 0.01\%.
+Two families of detectors address this question. The first family uses to train a supervised classifier on texts whose origin is known. Pangram \citep{emi2024pangram} pairs each of 28 million human-written documents with a text written by one of eight large language models (LLMs) on the same topic. Then, a transformer is trained on these pairs and then retrained on its own false positives, and reaches an accuracy of 99\% on a validation sample.
+Ghostbuster \citep{verma2024ghostbuster} shows that a much simpler model can reach similar result levels: a regularized logistic regression on some token probability features reaches an F1 score of 99 on the domains it was trained on and 97 on others. The second family needs no training data. Binoculars \citep{hans2024binoculars} compares the perplexity of a text under one language model with its cross-perplexity under a second one, and detects over 90\% of ChatGPT texts with only 0.01\% of false positives.
 
-These scores hide two weaknesses. Detectors generalise poorly to generators they have not seen: on the RAID benchmark \citep{dugan2024raid}, a classifier trained on GPT-2 texts exceeds 95\% accuracy on GPT-2 but rarely reaches 60\% on the same domains written by other models. Detection also degrades on short texts: Ghostbuster loses accuracy below 100 tokens, and in the independent evaluation of \citet{jabarian2025artificial}, the area under the ROC curve on passages of fewer than 50 words ranges from 0.963 to 1 for Pangram, from 0.778 to 1 for GPTZero and from 0.568 to 0.790 for an open-source RoBERTa detector.
+However, these scores suffer from two weaknesses. First, detectors generalize poorly to out-of-sample LLMs. For instance, a classifier trained on GPT-2 texts reaches a 95\% accuracy on GPT-2, but only 60\% on texts written by alternative models \citep{dugan2024raid}. Second, detection is less accurate on short texts. For instance, Pangram requires at least 50 words, and Ghostbuster is not accurate below 100 tokens. In the independent evaluation of \citet{jabarian2025artificial}, the area under the ROC curve on texts of fewer than 50 words ranges from 0.963 to 1 for Pangram, from 0.778 to 1 for GPTZero and from 0.568 to 0.790 for an open-source RoBERTa detector.
 
-This project asks how far the methods of the course go on the same task. We build a corpus of 2,004 human news paragraphs of 150 to 300 words, half from the BBC (2017--2021) and half from \emph{Le Monde} (2012--2018), all written before the release of ChatGPT and spread evenly over six themes. Eight LLMs, from six model families, write a counterpart of each paragraph from its title, theme and length only, following the mirror design of \citet{emi2024pangram} and \citet{jabarian2025artificial}. We describe each text by twenty stylometric variables and by its word frequencies, and compare four classifiers: a penalised logistic regression, gradient boosting, a multilayer perceptron and a linear support vector machine. Beyond their overall performance, we measure how it depends on the size of the training set, on the number of sentences the classifier sees, on the theme and the language of the text, and on whether the generator was part of the training data.
+In this project, we investigate how accurate "classical" methods can be on the same task. First, we build a corpus of 2,004 pre-ChatGPT human-written news paragraphs of 150 to 300 words, half from the BBC (2017--2021) and half from \emph{Le Monde} (2012--2018), spread evenly across six topics. Second, we ask eight LLMs to write a counterpart to each paragraph from its title, theme and length only, following the design of \citet{emi2024pangram} and \citet{jabarian2025artificial}. Third, we build twenty features variables for every text, and compare four classifiers: a penalized logistic regression, gradient boosting, a multilayer perceptron and a linear support vector machine (SVM). Beyond their overall accuracy, we investigate five heterogeneity dimensions: the size of the training set, the number of sentences given to the classifier, the topic of the text, the language of the text (French or English), and whether the generating model was part of the training data.
 
 Section~\ref{sec:data} presents the corpus, Section~\ref{sec:methods} the variables and the methods, Section~\ref{sec:results} the results, and Section~\ref{sec:conclusion} concludes.
 
 \section{Data}
 \label{sec:data}
 
-\todo Human texts (sources, themes, periods, cleaning), prompts, generators, size of the corpus. Table of the corpus by theme, language and generator.
-
 \section{Features and methods}
 \label{sec:methods}
-
-\todo The stylometric variables and the TF-IDF representation; the four classifiers; the evaluation criteria (F1, ROC AUC) and why they fit the task; the split by paragraph.
 
 \section{Results}
 \label{sec:results}
 
-\todo Comparison of the four methods; F1 as a function of the size of the training set; F1 as a function of the number of sentences given to the classifier; performance by theme and language; generalisation to generators unseen in training.
+Comparison of the four methods:
+\begin{enumerate}
+    \item F1 as a function of the size of the training set
+    \item F1 as a function of the number of sentences given to the classifier
+    \item performance by theme and language
+    \item generalisation to generators unseen in training
+\end{enumerate}
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-\todo
 
 \bibliographystyle{apalike}
 \bibliography{paper/references}
