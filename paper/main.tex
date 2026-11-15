@@ -1,0 +1,70 @@
+% =============================================================================
+%  Final report of the Applied Statistical Learning project (ENSAE, 3A).
+%
+%  Course constraints: at most 6 pages, PDF, font size 12, figures discussed in
+%  the text, no code, notations explained, file under 1 MB.
+%
+%  Every path is written relative to the repository root, which is also the
+%  root of the Overleaf project (set the main document to paper/main.tex in
+%  the Overleaf menu). Figures are PDF files written by the notebook to
+%  output/figures/, tables are .tex files written to output/tables/.
+% =============================================================================
+\documentclass[12pt]{article}
+\input{paper/_template.tex}
+
+\begin{document}
+
+\title{Human or machine? Detecting LLM-generated paragraphs\\with classical statistical learning\thanks{\footnotesize{Applied Statistical Learning, ENSAE, third year, 2026--2027. No part of this project has been or will be used for another course.}}}
+
+\author{Baptiste Yzern\thanks{ENSAE. Email: \href{mailto:baptiste.yzern@ensae.fr}{baptiste.yzern@ensae.fr}.}
+\\[-3pt]
+{\small \emph{ENSAE}}
+\and Jean Lavallée\thanks{ENSAE. Email: \href{mailto:jean.lavallee@ensae.fr}{jean.lavallee@ensae.fr}.}
+\\[-3pt]
+{\small \emph{ENSAE}}
+}
+
+\date{\today}
+
+\maketitle
+\thispagestyle{empty}
+
+\singlespacing
+\begin{abstract}
+
+Abstract to come.
+
+\end{abstract}
+
+% No \newpage here: the six-page limit leaves no room for a title page.
+\onehalfspacing
+
+\section{Introduction}
+\label{sec:introduction}
+
+\todo Motivation: commercial detectors such as Pangram \citep{emi2024pangram} reach very high accuracy with large transformers; how far do the methods of the course go on a corpus we built ourselves?
+
+\section{Data}
+\label{sec:data}
+
+\todo Human texts (source, themes, period), prompts, generators, cleaning, size of the corpus. Table of the corpus by theme and generator.
+
+\section{Features and methods}
+\label{sec:methods}
+
+\todo The twenty stylometric features and the TF-IDF representation; the four classifiers (penalised logistic regression, gradient boosting, multilayer perceptron, linear SVM); the evaluation criteria (F1, ROC AUC) and why they fit the task.
+
+\section{Results}
+\label{sec:results}
+
+\todo Comparison of the four methods; F1 as a function of the size of the training set; F1 as a function of the number of sentences given to the classifier; performance by theme; generalisation to generators unseen in training; comparison with an external detector.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+\todo
+
+\bibliographystyle{apalike}
+\bibliography{paper/references}
+
+\end{document}

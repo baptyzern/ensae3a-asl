@@ -1,0 +1,119 @@
+\usepackage{etex}
+\usepackage{palatino}
+\usepackage[bottom,hang,flushmargin]{footmisc}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{xr-hyper}
+\usepackage[pdfborder={0 0 0}, bookmarksnumbered=true, bookmarksopenlevel=1, colorlinks=true, allcolors=BrickRed, linkcolor=BrickRed, citecolor=Blue, hyperfootnotes=false]{hyperref}
+
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{patterns}
+\usepackage{pgfplots} % tikz_noise_attenuation.tex
+\pgfplotsset{compat=1.16}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{dsfont}
+\usepackage{enumitem}
+\setlist[enumerate]{itemsep=0mm}
+\setlist[itemize]{itemsep=0mm}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{varioref}
+\usepackage{float}
+\usepackage{setspace}
+\usepackage{amsthm}
+\usepackage{lscape}
+\usepackage{bbm}
+\usepackage{epstopdf}
+\usepackage{ifthen}
+\usepackage[toc,page,title]{appendix}
+\usepackage{sectsty}
+\usepackage{setspace}
+\usepackage{multicol}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{verbatim}
+\usepackage{longtable}
+\usepackage{threeparttable}
+\usepackage{pdflscape}
+\usepackage{palatino}
+\usepackage{rotating}
+\usepackage{changepage}
+\usepackage{flafter}
+\usepackage[round]{natbib}
+\usepackage{epigraph}
+\setlength\epigraphwidth{1.05\textwidth}
+\usepackage{titling}
+\definecolor{dark-red}{rgb}{0.4,0.15,0.15}
+\definecolor{dark-blue}{rgb}{0.15,0.15,0.45}
+\definecolor{medium-blue}{rgb}{0,0,0.5}
+\definecolor{statared}{RGB}{232, 0, 87} % Stata red
+\definecolor{statablue}{RGB}{0, 135, 255} % Stata blue
+\definecolor{statagreen}{RGB}{0, 194, 121} % Stata green
+\definecolor{statayellow}{RGB}{255, 214, 0} % Stata yellow
+\definecolor{stataorange}{RGB}{255, 69, 0} % Stata orange
+\definecolor{lightgrey}{RGB}{160,160,160} % Light grey
+
+\usepackage{xspace}
+\newcommand{\vect}[1]{\boldsymbol{#1}}
+\newcommand{\todo}{\noindent\textcolor{statared}{\LARGE$\bullet$}\,}
+\newcommand{\trevien}{\noindent\textcolor{stataorange}{\LARGE$\bullet$}\,}
+\newcommand{\ongoing}{\noindent\textcolor{statayellow}{\LARGE$\bullet$}\,}
+\newcommand{\done}{\noindent\textcolor{statagreen}{\LARGE$\bullet$}\,}
+\newcommand{\jean}{\noindent\textcolor{statablue}{\LARGE$\bullet$}\,}
+
+\usepackage[margin=2cm]{geometry}
+\usepackage[normalem]{ulem}
+\usepackage{booktabs}
+\usepackage{bigdelim}
+\usepackage{tocloft}
+\usepackage{caption}
+\captionsetup{margin=10pt,font=large,labelfont={bf,large},position=below,justification=justified}
+\usepackage{subcaption}
+% pdflatex only: XeTeX (tectonic) reads Unicode natively and rejects these
+\ifdefined\XeTeXversion\else
+\DeclareUnicodeCharacter{200B}{{\hskip 0pt}}
+\DeclareUnicodeCharacter{2212}{-}
+\fi
+
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+
+\newcommand{\bm}[1]{\textcolor{darkgray}{#1}}
+
+\newcommand\citeapos[1]{\citeauthor{#1}'s (\citeyear{#1})}
+
+\setcounter{MaxMatrixCols}{10}
+
+
+\newcommand{\stoptocwriting}{%
+  \addtocontents{toc}{\protect\setcounter{tocdepth}{-5}}}
+\newcommand{\resumetocwriting}{%
+  \addtocontents{toc}{\protect\setcounter{tocdepth}{\arabic{tocdepth}}}}
+\newcommand*{\dittoclosing}{ ---------''--------  }
+
+\renewenvironment{abstract}
+ {\small
+  \begin{center}
+  \bfseries \abstractname\vspace{-.5em}\vspace{0pt}
+  \end{center}
+  \list{}{%
+    \setlength{\leftmargin}{17mm}%
+    \setlength{\rightmargin}{\leftmargin}%
+  }%
+  \item\relax}
+ {\endlist}
+
+\onehalfspacing
+
+\tolerance=500
+\emergencystretch=3em
+\hyphenpenalty=10000
+\exhyphenpenalty=1000
+
+\vspace{0.2cm}
+
+\setlength{\droptitle}{-5em}  
