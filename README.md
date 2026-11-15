@@ -61,3 +61,56 @@ From <https://archive.ics.uci.edu/>:
 > - November 30, 2026: Deadline to choose your dataset. Notify me by filling out this form:https://forms.gle/nATKLErgiuZsFSm77 .
 > - December 7, 2026: Deadline to select your presentation time (10 minutes + 5 minutes for Q&amp;A). Choose a time slot from this table:https://docs.google.com/spreadsheets/d/1JxhwXhTy8V8E5jh3La5964tnL-VZyasMb 3sR68JSn7E/edit?usp=sharing .
 > - December 23, 2026: Deadline to submit the report via this form: https://forms.gle/8i7od2i2ELejXtYG6
+
+## Project: detecting LLM-generated paragraphs
+
+We build a corpus of human-written English paragraphs on several themes, ask
+seven LLMs to write a counterpart of each (same title, theme and length), and
+compare four classifiers seen in the course on the task "human or AI?". The
+analyses cover the size of the training set, the number of sentences given to
+the classifier, the theme, generators unseen in training, and a comparison
+with a commercial detector.
+
+### Repository layout
+
+| Path | Content |
+|------|---------|
+| `codes/` | Python modules: corpus construction, generation, segmentation, features |
+| `data/texts/<source>/<text_id>.txt` | The corpus: `human/` and one folder per generator, one plain-text paragraph per file |
+| `data/metadata/` | `human.csv` (theme, title, origin of each human text), `generations.jsonl` (log of every API call) |
+| `notebooks/ensae3a_asl.ipynb` | The Colab notebook: reproduces every figure and table of the report, without any API call |
+| `output/figures/`, `output/tables/` | Figures (PDF only) and LaTeX tables written by the notebook |
+| `paper/` | The report: `main.tex` on `_template.tex`, bibliography in `references.bib` |
+| `scripts/overleaf_sync.sh` | Git mirror of `paper/` (and the figures it uses) to the Overleaf project |
+
+Every path inside a `.tex` file is written relative to the repository root,
+which is also the root of the Overleaf project.
+
+### Building the corpus
+
+```sh
+uv sync                                    # install the environment
+cp .env.example .env                       # then fill in the API keys
+uv run python codes/build_human_corpus.py  # sample the human texts
+uv run python codes/generate_ai_texts.py --list-models sspcloud
+uv run python codes/generate_ai_texts.py --model gemma4-26b --limit 5   # test run
+uv run python codes/generate_ai_texts.py --model gemma4-26b             # full run, resumable
+```
+
+Generators are declared in `codes/config.py`. The script skips texts already
+generated, so an interrupted run restarts where it stopped.
+
+### Compiling the report
+
+```sh
+tectonic -X compile -Z search-path=. paper/main.tex
+```
+
+Overleaf compiles the same sources with pdflatex (main document:
+`paper/main.tex`).
+
+```sh
+scripts/overleaf_sync.sh status   # what is mirrored, and whether Overleaf moved
+scripts/overleaf_sync.sh pull     # bring web edits back into the repository
+scripts/overleaf_sync.sh push     # send the committed sources to Overleaf
+```

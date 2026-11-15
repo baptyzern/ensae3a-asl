@@ -5,9 +5,16 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.8.0",
+    "datasets>=5.2.0",
     "great-tables>=1.1.0",
+    "ipykernel>=7.4.0",
+    "openai>=3.51.0",
     "pandas>=3.0.6",
     "plotnine>=0.15.8",
     "polars>=2.0.0",
+    "python-dotenv>=1.2.4",
     "scikit-learn>=1.9.1",
+    "textstat>=0.7.13",
+    "tqdm>=4.70.1",
 ]

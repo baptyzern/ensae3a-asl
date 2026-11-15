@@ -1,0 +1,36 @@
+# =============================================================
+#  Manifest of the files mirrored to the Overleaf project of the
+#  report.
+#
+#  The repository holds code and data that have no place on
+#  Overleaf, so only the LaTeX sources are mirrored. Selection
+#  rules:
+#
+#   * one git pathspec per line; ignored files are never picked
+#     up, and a push is refused until every selected file is
+#     committed, so nothing reaches Overleaf unversioned;
+#   * a leading "!" excludes a pathspec;
+#   * every figure or table reached through \includegraphics,
+#     \input or \include from the mirrored .tex files is added
+#     automatically.
+#
+#  Paths are identical on both sides, which is what allows
+#  paper/main.tex to resolve "output/figures/..." against the
+#  repository's own output directory, with no copy.
+#
+#  Used by scripts/overleaf_sync.sh.
+# =============================================================
+
+# --- LaTeX sources -------------------------------------------
+*.tex
+*.bib
+
+# --- Never mirrored: code, data, notebook --------------------
+!codes/*
+!data/*
+!notebooks/*
+
+#  output/ is generated: a table or a figure goes to Overleaf
+#  only once paper/main.tex actually \input's or
+#  \includegraphics's it.
+!output/*

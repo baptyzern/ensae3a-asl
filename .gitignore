@@ -5,6 +5,25 @@ build/
 dist/
 wheels/
 *.egg-info
+.ipynb_checkpoints/
 
 # Virtual environments
 .venv
+
+# API keys: only .env.example is versioned
+.env
+
+# macOS
+.DS_Store
+
+# LaTeX: compilation products (the compiled PDF lives on Overleaf)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+paper/main.pdf
