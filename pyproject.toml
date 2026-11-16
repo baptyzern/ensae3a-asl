@@ -1,13 +1,14 @@
 [project]
 name = "ensae3a-asl"
 version = "0.1.0"
-description = "Add your description here"
+description = "Projet de validation du cours de 'Applied statistical learning'"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.8.0",
     "datasets>=5.2.0",
     "great-tables>=1.1.0",
+    "huggingface-hub>=2.4.0",
     "ipykernel>=7.4.0",
     "openai>=3.51.0",
     "pandas>=3.0.6",
@@ -18,3 +19,24 @@ dependencies = [
     "textstat>=0.7.13",
     "tqdm>=4.70.1",
 ]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.5",
+]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["*.ipynb"]
+src = ["codes"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "SIM", "PTH", "D"]
+ignore = ["D105", "D107"]
+
+[tool.ruff.lint.per-file-ignores]
+# The scripts are numbered in the order in which they run.
+"codes/[0-9]_*.py" = ["N999"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
