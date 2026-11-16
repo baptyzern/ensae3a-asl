@@ -79,7 +79,7 @@ models unseen in training.
 | `claude-haiku-5.5` | Claude Haiku 5.5 | Anthropic API | paid, later |
 
 Every generator may reason before writing. Only the final text is kept
-(`codes/textnorm.py`), and the raw output is logged in
+(`normalise` in `codes/functions.py`), and the raw output is logged in
 `data/metadata/generations/<model>.jsonl`.
 
 ### Features variables
@@ -115,7 +115,7 @@ Every generator may reason before writing. Only the final text is kept
 
 | Path | Content |
 |------|---------|
-| `codes/` | Python modules: corpus construction, generation, segmentation, features |
+| `codes/` | Numbered scripts, run in order (`0_config.py`, `1_build_human_corpus.py`, `2_generate_ai_texts.py`), and the functions they use (`functions.py`: normalisation, sentence splitting, cleaning rules of the human texts) |
 | `data/texts/<source>/<text_id>.txt` | The corpus: `human/` and one folder per model, one text paragraph per file |
 | `data/metadata/` | `human.csv` (theme, title, origin of each human text), `generations/<model>.jsonl` (log of every API call) |
 | `notebooks/ensae3a_asl.ipynb` | The Colab notebook: reproduces every figure and table of the report |
@@ -126,15 +126,15 @@ Every generator may reason before writing. Only the final text is kept
 ### Building the corpus
 
 ```sh
-uv sync                                    # install the environment
-cp .env.example .env                       # then fill in the API keys
-uv run python codes/build_human_corpus.py  # sample the human texts
-uv run python codes/generate_ai_texts.py --list-models sspcloud
-uv run python codes/generate_ai_texts.py --model gemma4-26b --language fr --limit 2   # test run
-uv run python codes/generate_ai_texts.py --model gemma4-26b --workers 4                 # full run, resumable
-uv run python codes/generate_ai_texts.py --model gemma4-31b --workers 20                # Gemini API
+uv sync                                      # install the environment
+cp .env.example .env                         # then fill in the API keys
+uv run python codes/1_build_human_corpus.py  # sample the human texts
+uv run python codes/2_generate_ai_texts.py --list-models sspcloud
+uv run python codes/2_generate_ai_texts.py --model gemma4-26b --language fr --limit 2   # test run
+uv run python codes/2_generate_ai_texts.py --model gemma4-26b --workers 4                 # full run, resumable
+uv run python codes/2_generate_ai_texts.py --model gemma4-31b --workers 20                # Gemini API
 ```
 
-Models are listed in `codes/config.py`. The script skips texts already
+Models are listed in `codes/0_config.py`. The script skips texts already
 generated, so an interrupted run restarts where it stopped. Texts that failed
 are tried again in up to three runs (`--passes`).

@@ -19,7 +19,7 @@ construit par nos soins : 2 004 articles humains (BBC 2017-2021 et Le Monde
 
 ## 2 bis. Construction du corpus
 - [x] Structurer le dépôt (`codes/`, `data/`, `notebooks/`, `output/`, `paper/`)
-- [x] Choisir la source des textes humains et les thèmes (BBC + Le Monde, `codes/build_human_corpus.py`)
+- [x] Choisir la source des textes humains et les thèmes (BBC + Le Monde, `codes/1_build_human_corpus.py`)
 - [x] Télécharger et échantillonner les 2 004 textes humains
 - [x] Obtenir les clés SSP Cloud et Gemini API (`.env`)
 - [ ] Obtenir les clés OpenAI et Anthropic (dans un second temps)
@@ -34,7 +34,7 @@ construit par nos soins : 2 004 articles humains (BBC 2017-2021 et Le Monde
 ## 3. Préprocessing des données
 - [ ] Charger et explorer le dataset
 - [ ] Analyser les statistiques descriptives
-- [ ] Calculer les variables stylométriques retenues (`codes/features.py`)
+- [ ] Calculer les variables stylométriques retenues (section FEATURES de `codes/functions.py`)
 - [ ] Construire la représentation TF-IDF
 - [ ] Gérer les valeurs manquantes (écart-type de longueur des phrases sur une phrase)
 - [ ] Gérer les outliers si nécessaire
