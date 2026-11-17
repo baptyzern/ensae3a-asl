@@ -31,7 +31,7 @@ configs 2017-01 to 2021-12 (60 files of about 2.7 MB). The theme comes from
 the section in the article URL: economy (business), politics, health, science
 (science-environment), culture (entertainment-arts), sport. Caveats: the pages
 were scraped after publication, so a few contain later boxes or captions;
-lines of page furniture ("Follow us…", embedded media notices) are removed.
+lines of page furniture ("Follow us…", embedded media notices) are removed. The dataset dates some articles by the month in which they were collected rather than published ("Hawking: Black holes store information", August 2015, is dated April 2019); an article whose URL number lies more than 1,000,000 (about three months) below the median of its month is dropped.
 Lines without final punctuation are photo captions or crossheads: a caption is
 skipped, and the text stops at the first crosshead, because the paragraphs
 under it often refer to it.
@@ -47,9 +47,9 @@ articles open with a photo caption and credit, which is removed. The pages
 also insert links to other articles ("Lire aussi", "Article réservé à nos
 abonnés", "Voir la vidéo") whose title runs into the next sentence: each
 article is cut at the first insert. Articles where a credit (including a
-bare name or "DR" after a caption), an upper-case crosshead, a crosshead glued
+bare name, "DR" or a bare agency name such as "REUTERS" after a caption), an upper-case crosshead, a crosshead glued
 to the next sentence, a web address, a rubric label or a repeated caption
-survives are discarded, which removes about half of the trimmed articles
+survives are discarded, as are those where a crosshead runs into a sentence that opens with an article, a pronoun or a long quotation ("Deux graves accidents La privatisation"); this removes about half of the trimmed articles
 but leaves at least 1,063 per theme to draw from (in health; over 3,300 in
 the other themes).
 
@@ -66,3 +66,6 @@ and length of each human text (prompts in `codes/0_config.py`, version logged in
 Each run of `codes/1_build_human_corpus.py` appends a line below.
 - 2026-11-15: human corpus built from RealTimeData/bbc_news_alltime (2017-01 to 2021-12) and mteb/mlsum fr train (2012-2018), 2004 texts, seed 20261115.
 - 2026-11-15: human corpus rebuilt with the stricter cleaning described above (it replaces the build of the line above), from RealTimeData/bbc_news_alltime (2017-01 to 2021-12) and mteb/mlsum fr train (2012-2018), 2004 texts, seed 20261115.
+- 2026-11-17: human corpus rebuilt after adding a rule that discards a bare agency credit before a new sentence (". REUTERS Attentif", "depuis 1960 AFP Face"); it replaces the builds above, from RealTimeData/bbc_news_alltime (2017-01 to 2021-12) and mteb/mlsum fr train (2012-2018), 2004 texts, seed 20261115. (superseded by the line below)
+- 2026-11-17: human corpus rebuilt after also dropping the BBC articles dated by their collection rather than their publication (800 articles of the pool); it replaces the builds above, from RealTimeData/bbc_news_alltime (2017-01 to 2021-12) and mteb/mlsum fr train (2012-2018), 2004 texts, seed 20261115. (superseded by the line below)
+- 2026-11-17: human corpus rebuilt after also discarding the Le Monde texts with a crosshead glued to the next sentence before an article, a pronoun or a long quotation (about 8,000 articles of the pool); it replaces the builds above, from RealTimeData/bbc_news_alltime (2017-01 to 2021-12) and mteb/mlsum fr train (2012-2018), 2004 texts, seed 20261115.
