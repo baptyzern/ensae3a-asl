@@ -32,6 +32,7 @@ from huggingface_hub import hf_hub_download
 
 from functions import (
     MLSUM_CREDIT,
+    MLSUM_CROSSHEAD,
     MLSUM_LEFTOVER_CREDIT,
     MLSUM_LINK,
     looks_clean,
@@ -53,8 +54,6 @@ logger = logging.getLogger("1_build_human_corpus")
 # PARAMETERS ---------------------------------------------------------------------------------------
 
 N_PER_THEME = 167  # 6 themes x 167 = 1,002 human texts per language.
-MIN_WORDS = 150
-MAX_WORDS = 300
 METADATA_COLUMNS = [
     "text_id",
     "language",
@@ -71,6 +70,7 @@ METADATA_COLUMNS = [
 BBC = "RealTimeData/bbc_news_alltime"
 BBC_MONTHS = [f"{year}-{month:02d}" for year in range(2017, 2022) for month in range(1, 13)]
 BBC_COLUMNS = ["title", "description", "published_date", "link", "content"]
+BBC_STALE_ID_GAP = 1_000_000
 # Theme of an article, from the section of its URL
 BBC_THEMES = {
     "economy": r"/news/business-",
@@ -86,6 +86,18 @@ bbc_months = [
     load_dataset(BBC, month, split="train").to_pandas().loc[:, BBC_COLUMNS] for month in BBC_MONTHS
 ]
 bbc = pd.concat(bbc_months, ignore_index=True).drop_duplicates("link").drop_duplicates("title")
+
+# The dataset dates some articles by the month in which they were collected, not by the month in
+# which they were published: "Hawking: Black holes store information" is dated April 2019 but
+# appeared in August 2015. The prompt of 2_generate_ai_texts.py gives the publication date, so a
+# wrong date makes the generator write about later events. The number that ends a BBC URL grows
+# by about 350,000 a month, and an article whose number lies more than BBC_STALE_ID_GAP (about
+# three months) below the median number of its month is dropped as older than its date.
+bbc_id = bbc["link"].str.extract(r"(\d+)$")[0].astype(float)
+month_median_id = bbc_id.groupby(bbc["published_date"].str[:7]).transform("median")
+is_stale = bbc_id < month_median_id - BBC_STALE_ID_GAP
+logger.info("en: %d articles dropped as older than their date", is_stale.sum())
+bbc = bbc.loc[~is_stale]
 
 # Identify the topic
 is_live = bbc["link"].str.contains("/live/")
@@ -146,15 +158,20 @@ mlsum = (
 
 samples = []
 for language, articles in [("en", bbc), ("fr", mlsum)]:
-    # Every article is cut to its first MIN_WORDS-MAX_WORDS words, and an article that still shows
-    # a scraping residue is discarded.
+    # Every article is cut to its first MIN_WORDS-MAX_WORDS words (0_config.py), and an article
+    # that still shows a scraping residue is discarded.
     usable = (
         articles.assign(
-            trimmed=pd.col("content").map(lambda text: trim(text, MIN_WORDS, MAX_WORDS))
+            trimmed=pd.col("content").map(
+                lambda text: trim(text, config.MIN_WORDS, config.MAX_WORDS)
+            )
         )
         .dropna(subset=["trimmed"])
         .loc[pd.col("trimmed").map(looks_clean)]
     )
+    # A Le Monde crosshead glued to the next sentence is a residue of the French texts only.
+    if language == "fr":
+        usable = usable.loc[~usable["trimmed"].str.contains(MLSUM_CROSSHEAD)]
     logger.info(
         "%s: usable articles per theme\n%s", language, usable["theme"].value_counts().to_string()
     )

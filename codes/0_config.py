@@ -21,6 +21,13 @@ TABLES = OUTPUT / "tables"
 HUMAN_SOURCE = "human"
 SEED = 20261115
 
+# TEXT LENGTH --------------------------------------------------------------------------------------
+
+# A human text is the first MIN_WORDS to MAX_WORDS words of an article (1_build_human_corpus.py),
+# and its AI counterpart is cut within the same range (2_generate_ai_texts.py).
+MIN_WORDS = 150
+MAX_WORDS = 300
+
 # MODELS -------------------------------------------------------------------------------------------
 
 MODELS: dict[str, dict[str, Any]] = {
@@ -53,7 +60,18 @@ OPENAI_COMPATIBLE: dict[str, dict[str, str | None]] = {
 
 # PROMPTS ------------------------------------------------------------------------------------------
 
-PROMPT_VERSION = "v2"
+# v3 (17 November 2026) gave the publication date and asked for the opening of a longer article,
+# with quotes and figures, because the v2 texts were complete articles with a closing sentence,
+# few quotes and figures, and anachronisms such as "generative artificial intelligence" in 2017.
+# v4 (17 November 2026) asks for quotation marks, figures in digits and no dateline, because some
+# v3 texts quoted people without quotation marks, spelt out their figures ("quarante-deux pour
+# cent") or opened with "Paris, 29 novembre 2012.". The length asked is longer than the human
+# text, and 2_generate_ai_texts.py cuts the answer to the human length, because the v3 texts still
+# closed with a summing-up sentence, or stopped in the middle of one.
+# v5 (17 November 2026) asks for numbers written as a newspaper writes them, because "figures in
+# digits" made the v4 texts write "just 3 days" and "400000" where the BBC and Le Monde write
+# "three days" and "400,000".
+PROMPT_VERSION = "v5"
 
 SYSTEM_PROMPT = {
     "en": "You are a professional journalist.",
@@ -62,19 +80,64 @@ SYSTEM_PROMPT = {
 
 USER_PROMPT = {
     "en": (
-        "Write a news article of about {n_words} words for the {section} section of a "
-        'national newspaper. Its title is: "{title}".\n\n'
-        "Write only the body of the article, in plain prose. Do not repeat the title, "
-        "do not add headings, lists, bold or any markdown, and do not comment on the "
-        "task before or after the text."
+        "Write the opening of a news article, about {n_words} words long, for the {section} "
+        'section of a national newspaper, published on {date}. Its title is: "{title}".\n\n'
+        "Write it as it would have been published that day, knowing only the events up to "
+        "that date. Like a real news article, it quotes named people and gives figures, "
+        "dates and places.\n\n"
+        "Write only the body of the article, as continuous paragraphs. Put direct quotes "
+        "between quotation marks, and write numbers as a newspaper does: in words from one "
+        "to nine, in digits from 10 upwards (3,000) and for percentages, sums of money, "
+        "measurements and dates. Do not start with a dateline, do not repeat the title, do "
+        "not add headings, lists, bold or any markdown, and do not comment on the task "
+        "before or after the text."
     ),
     "fr": (
-        "Rédige un article de presse d'environ {n_words} mots pour la rubrique {section} "
-        "d'un quotidien national. Son titre est : « {title} ».\n\n"
-        "Écris uniquement le corps de l'article, en prose continue. Ne répète pas le "
-        "titre, n'ajoute ni intertitre, ni liste, ni gras, ni markdown, et ne commente "
-        "pas la consigne avant ou après le texte."
+        "Rédige le début d'un article de presse, d'environ {n_words} mots, pour la rubrique "
+        "{section} d'un quotidien national, publié le {date}. Son titre est : « {title} ».\n\n"
+        "Écris-le tel qu'il aurait été publié ce jour-là, en ne connaissant que les "
+        "événements survenus jusqu'à cette date. Comme un véritable article de presse, il "
+        "cite des personnes nommément et donne des chiffres, des dates et des lieux.\n\n"
+        "Écris uniquement le corps de l'article, en paragraphes continus. Mets les "
+        "citations entre guillemets, et écris les nombres comme le fait un journal : en "
+        "lettres de un à neuf, en chiffres à partir de 10 (130 000) ainsi que pour les "
+        "pourcentages, les sommes, les mesures et les dates. Ne commence pas par une ligne "
+        "de lieu et de date, ne répète pas le titre, n'ajoute ni intertitre, ni liste, ni "
+        "gras, ni markdown, et ne commente pas la consigne avant ou après le texte."
     ),
+}
+
+# The publication date is written out in the language of the prompt ("3 January 2017",
+# "1er janvier 2017").
+MONTHS = {
+    "en": [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ],
+    "fr": [
+        "janvier",
+        "février",
+        "mars",
+        "avril",
+        "mai",
+        "juin",
+        "juillet",
+        "août",
+        "septembre",
+        "octobre",
+        "novembre",
+        "décembre",
+    ],
 }
 
 SECTIONS = {

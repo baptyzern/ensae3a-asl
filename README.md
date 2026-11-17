@@ -80,7 +80,11 @@ models unseen in training.
 
 Every generator may reason before writing. Only the final text is kept
 (`normalise` in `codes/functions.py`), and the raw output is logged in
-`data/metadata/generations/<model>.jsonl`.
+`data/metadata/generations/<model>.jsonl`. The prompt gives the title, the
+section and the publication date of the human text, and asks for the opening
+of an article 150 words longer than the human text. The answer is then cut at
+the sentence break closest to the human length (`cut_to_length`), so that the
+AI and human texts both stop in the middle of the story.
 
 ### Features variables
 
@@ -115,7 +119,7 @@ Every generator may reason before writing. Only the final text is kept
 
 | Path | Content |
 |------|---------|
-| `codes/` | Numbered scripts, run in order (`0_config.py`, `1_build_human_corpus.py`, `2_generate_ai_texts.py`), and the functions they use (`functions.py`: normalisation, sentence splitting, cleaning rules of the human texts) |
+| `codes/` | Numbered scripts, run in order (`0_config.py`, `1_build_human_corpus.py`, `2_generate_ai_texts.py`), and the functions they share with the notebook (`functions.py`: normalisation, sentences, cleaning rules of the human texts, corpus loading, API clients, features) |
 | `data/texts/<source>/<text_id>.txt` | The corpus: `human/` and one folder per model, one text paragraph per file |
 | `data/metadata/` | `human.csv` (theme, title, origin of each human text), `generations/<model>.jsonl` (log of every API call) |
 | `notebooks/ensae3a_asl.ipynb` | The Colab notebook: reproduces every figure and table of the report |
@@ -130,11 +134,13 @@ uv sync                                      # install the environment
 cp .env.example .env                         # then fill in the API keys
 uv run python codes/1_build_human_corpus.py  # sample the human texts
 uv run python codes/2_generate_ai_texts.py --list-models sspcloud
-uv run python codes/2_generate_ai_texts.py --model gemma4-26b --language fr --limit 2   # test run
-uv run python codes/2_generate_ai_texts.py --model gemma4-26b --workers 4                 # full run, resumable
-uv run python codes/2_generate_ai_texts.py --model gemma4-31b --workers 20                # Gemini API
+uv run python codes/2_generate_ai_texts.py --model gemma4-26b --limit 12   # test run, 12 random texts
+uv run python codes/2_generate_ai_texts.py --model gemma4-26b --workers 8  # full run, resumable
+uv run python codes/2_generate_ai_texts.py --model gemma4-31b --workers 20 # Gemini API
 ```
 
 Models are listed in `codes/0_config.py`. The script skips texts already
 generated, so an interrupted run restarts where it stopped. Texts that failed
-are tried again in up to three runs (`--passes`).
+are tried again in up to five passes (`--passes`), five minutes apart, and a
+run stops after 50 failed calls in a row (a wrong key or a server that is
+down).

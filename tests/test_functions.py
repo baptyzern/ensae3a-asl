@@ -13,15 +13,21 @@ import sys
 import unittest
 from pathlib import Path
 
+import pandas as pd
+
 # The modules of codes/ are scripts run from the repository root, not an
 # installed package, so their folder is put on the import path.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "codes"))
 
 from functions import (  # noqa: E402
+    MLSUM_CROSSHEAD,
     MLSUM_LEFTOVER_CREDIT,
     MLSUM_LINK,
+    cut_to_length,
     looks_clean,
     normalise,
+    sentence_prefixes,
+    single_sentences,
     split_sentences,
     strip_reasoning,
     strip_title,
@@ -136,6 +142,36 @@ class TestWordCount(unittest.TestCase):
 # SENTENCES ----------------------------------------------------------------------------------------
 
 
+class TestCutToLength(unittest.TestCase):
+    """An AI text is cut at the sentence break closest to the length of its human counterpart."""
+
+    TEXT = "One two three. Four five six seven. Eight nine. Ten eleven twelve thirteen."
+
+    def test_closest_break_is_kept(self) -> None:
+        """Keep the sentences whose total is closest to the target."""
+        self.assertEqual(cut_to_length(self.TEXT, 8, 1, 20), "One two three. Four five six seven.")
+        self.assertEqual(
+            cut_to_length(self.TEXT, 9, 1, 20), "One two three. Four five six seven. Eight nine."
+        )
+
+    def test_tie_keeps_the_shorter_cut(self) -> None:
+        """Keep the shorter cut when two breaks are equally close."""
+        self.assertEqual(cut_to_length(self.TEXT, 5, 1, 20), "One two three.")
+
+    def test_cut_stays_in_range(self) -> None:
+        """Keep the closest cut within the range, even when a cut outside it is closer."""
+        self.assertEqual(cut_to_length(self.TEXT, 4, 5, 20), "One two three. Four five six seven.")
+        self.assertEqual(
+            cut_to_length(self.TEXT, 100, 1, 10), "One two three. Four five six seven. Eight nine."
+        )
+
+    def test_no_cut_in_range_gives_none(self) -> None:
+        """Return None for an empty text, or when no cut falls in the range."""
+        self.assertIsNone(cut_to_length("", 5, 1, 20))
+        self.assertIsNone(cut_to_length("one long sentence without a break of any kind", 5, 1, 5))
+        self.assertIsNone(cut_to_length(self.TEXT, 100, 20, 30))
+
+
 class TestSplitSentences(unittest.TestCase):
     """The splitter must break at sentence ends and nowhere else."""
 
@@ -212,6 +248,58 @@ class TestSplitSentences(unittest.TestCase):
         self.assertEqual(split_sentences("  \n "), [])
 
 
+class TestSentenceViews(unittest.TestCase):
+    """The prefix and single-sentence views must keep the columns of the corpus."""
+
+    def setUp(self) -> None:
+        """Build a corpus of a three-sentence text and a one-sentence text."""
+        self.corpus = pd.DataFrame(
+            {
+                "text_id": ["en_sport_001", "fr_sport_001"],
+                "source": ["human", "gemma4-26b"],
+                "label": [0, 1],
+                "text": ["One. Two. Three.", "M. Dupont a gagné."],
+            }
+        )
+
+    def test_prefixes_for_k_up_to_max_and_full(self) -> None:
+        """Give k = 1, ..., K, skip k beyond the length of the text, and add k = "full"."""
+        prefixes = sentence_prefixes(self.corpus, max_k=2)
+        self.assertEqual(
+            list(zip(prefixes["text_id"], prefixes["k"], prefixes["text"], strict=True)),
+            [
+                ("en_sport_001", 1, "One."),
+                ("en_sport_001", 2, "One. Two."),
+                ("en_sport_001", "full", "One. Two. Three."),
+                ("fr_sport_001", 1, "M. Dupont a gagné."),
+                ("fr_sport_001", "full", "M. Dupont a gagné."),
+            ],
+        )
+        self.assertEqual(prefixes["n_sentences"].tolist(), [3, 3, 3, 1, 1])
+
+    def test_prefixes_keep_corpus_columns(self) -> None:
+        """Keep every column of the corpus, then add k and n_sentences."""
+        prefixes = sentence_prefixes(self.corpus, max_k=10)
+        self.assertEqual(
+            list(prefixes.columns), ["text_id", "source", "label", "text", "k", "n_sentences"]
+        )
+        self.assertEqual(prefixes["k"].tolist(), [1, 2, 3, "full", 1, "full"])
+        self.assertEqual(prefixes["label"].tolist(), [0, 0, 0, 0, 1, 1])
+
+    def test_single_sentences(self) -> None:
+        """Give one row per sentence, numbered from 1 within each text."""
+        sentences = single_sentences(self.corpus)
+        self.assertEqual(
+            list(zip(sentences["text_id"], sentences["position"], sentences["text"], strict=True)),
+            [
+                ("en_sport_001", 1, "One."),
+                ("en_sport_001", 2, "Two."),
+                ("en_sport_001", 3, "Three."),
+                ("fr_sport_001", 1, "M. Dupont a gagné."),
+            ],
+        )
+
+
 # HUMAN TEXTS --------------------------------------------------------------------------------------
 
 PARAGRAPH = "This sentence has exactly ten words in it, no more. "
@@ -272,6 +360,10 @@ class TestLooksClean(unittest.TestCase):
         self.assertTrue(looks_clean("Le marché recule. Il a dit : « C'est fini. »"))
         self.assertTrue(looks_clean("Fighting continues in eastern DR Congo."))
         self.assertTrue(looks_clean("Comme LeMonde.fr l'a révélé, il part."))
+        self.assertTrue(looks_clean("Interrogé par l'AFP sur le marché, M. Mélenchon a répondu."))
+        self.assertTrue(looks_clean("Le patron de l’AP-HP, Martin Hirsch, a cédé."))
+        self.assertTrue(looks_clean("Selon des sources citées par Reuters, il a été interpellé."))
+        self.assertTrue(looks_clean("He was admitted to hospital, news agency AFP reports."))
 
     def test_residues_are_rejected(self) -> None:
         """Reject credits, glued crossheads, web addresses and unfinished texts."""
@@ -279,6 +371,10 @@ class TestLooksClean(unittest.TestCase):
             "La guerre des prix reprend. Benoit DECOUT/REA La guerre reprend.",
             "Au festival. Martin Barraud/Ojo Images Une fois de plus, il pleut.",
             "Le chanteur est mort. AFP Le chanteur avait 70 ans.",
+            "Le chanteur D'Angelo en concert en juin 2000. REUTERS Attentif, le public se tait.",
+            "La joute nautique est un sport depuis 1960 AFP Face à face, deux barques passent.",
+            "Martin Fourcade chez lui, en 2011. AFP et Presse Sports La question se pose.",
+            "Le blogueur a plié l'iPhone. Unbox Therapy via Reuters C'est devenu une blague.",
             "La commission va poursuivre ses auditions. Guerres de chefferie Selon elle, tout va.",
             "Voir le site http://www.example.org pour en savoir plus.",
             "Le chanteur Wilfried. DR Wilfried a mis une étoile à son nom.",
@@ -293,6 +389,34 @@ class TestLooksClean(unittest.TestCase):
         """Reject a text where a run of seven words occurs twice."""
         caption = "huit ans plus tard le constructeur commercialise une nouvelle Logan."
         self.assertFalse(looks_clean(f"{caption} Pas chère, donc pas belle. {caption}"))
+
+
+class TestCrosshead(unittest.TestCase):
+    """A Le Monde crosshead glued to the next sentence is found, a title of a work is not."""
+
+    def test_crossheads_are_found(self) -> None:
+        """Find a crosshead before an article, a pronoun, an elision or a long quotation."""
+        for text in [
+            "Ce succès étonne. Ingénieurs très qualifiés De multiples facteurs l'expliquent.",
+            "La gauche recule. « Récurrence » Le propos a pris des accents de campagne.",
+            "Le marché bouge. Un transport par lévitation L’hyperloop circulerait vite.",
+            "Le climat change. Effet domino « Un réchauffement de 2 degrés pourrait suffire à "
+            "faire basculer la calotte. »",
+        ]:
+            with self.subTest(text=text):
+                self.assertIsNotNone(MLSUM_CROSSHEAD.search(text))
+
+    def test_titles_and_short_quotes_are_left_alone(self) -> None:
+        """Leave titles of works, names and short quoted names alone."""
+        for text in [
+            "Selon une enquête publiée par Le Monde, il part.",
+            "Il a lu Les Misérables à 12 ans.",
+            "Les troupes de l’opération « Barkhane » sont rentrées.",
+            "Le Britannique Lewis Hamilton a gagné.",
+            "« Laisse-les parler. » Le président a souri.",
+        ]:
+            with self.subTest(text=text):
+                self.assertIsNone(MLSUM_CROSSHEAD.search(text))
 
 
 class TestTrimLines(unittest.TestCase):
