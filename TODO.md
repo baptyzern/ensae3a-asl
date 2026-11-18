@@ -6,12 +6,12 @@ construit par nos soins : 2 004 articles humains (BBC 2017-2021 et Le Monde
 
 ## 1. Formation des groupes
 - [x] Trouver un partenaire ou former un groupe de 2-3 personnes (Baptiste Yzern, Jean Lavallée)
-- [ ] Notifier l'enseignant via le formulaire : https://forms.gle/DKkfmxRJzkUhZqeX8
+- [x] Notifier l'enseignant via le formulaire : https://forms.gle/DKkfmxRJzkUhZqeX8
 - **Deadline : 15 novembre 2026**
 
 ## 2. Choix du dataset
 - [x] Identifier un dataset intéressant avec au moins 10 variables et 500 observations (corpus humain/IA, 10 à 15 variables stylométriques parmi 20, ~18 000 textes)
-- [ ] Comprendre le dataset et justifier la pertinence d'appliquer du machine learning
+- [x] Comprendre le dataset et justifier la pertinence d'appliquer du machine learning
 - [x] Éviter les datasets trop simples/classiques (MNIST, Iris, Boston Housing, etc.)
 - [x] Source suggérée : https://archive.ics.uci.edu/ (non retenue : corpus construit)
 - [ ] Notifier l'enseignant via le formulaire : https://forms.gle/nATKLErgiuZsFSm77
@@ -22,19 +22,20 @@ construit par nos soins : 2 004 articles humains (BBC 2017-2021 et Le Monde
 - [x] Choisir la source des textes humains et les thèmes (BBC + Le Monde, `codes/1_build_human_corpus.py`)
 - [x] Télécharger et échantillonner les 2 004 textes humains
 - [x] Obtenir les clés SSP Cloud et Gemini API (`.env`)
-- [ ] Obtenir les clés OpenAI et Anthropic (dans un second temps)
+- [x] Obtenir les clés OpenAI et Anthropic (8 $ chez OpenAI, 100 $ chez Anthropic)
 - [x] Choisir les modèles du serveur PSE (Ministral 3 14B Reasoning, Llama 3.1 8B)
-- [ ] Télécharger les deux GGUF sur le serveur PSE et y cloner le dépôt
+- [x] Télécharger les deux GGUF sur le serveur PSE
+- [ ] Cloner le dépôt sur le serveur PSE et y générer les textes de Ministral 3 14B et Llama 3.1 8B
 - [x] Tester les 4 générateurs gratuits par API sur 2 textes par langue
 - [ ] Choisir entre 10 et 15 variables parmi les 20 du README (Baptiste)
-- [ ] Générer les 2 004 contreparties par modèle
+- [ ] Générer les 2 004 contreparties par modèle (fait le 18 novembre 2026 pour gemma4-26b, qwen3.6-35b, qwen3.8-27b, gemma4-31b et les deux modèles payants ; restent les deux modèles PSE)
 - [ ] Contrôler le corpus : longueurs, textes rejetés, refus, doublons
 - [ ] Donner au professeur l'accès au dépôt (ou le rendre public) avant le rendu, pour que le Colab puisse le cloner
 
 ## 3. Préprocessing des données
 - [ ] Charger et explorer le dataset
 - [ ] Analyser les statistiques descriptives
-- [ ] Calculer les variables stylométriques retenues (section FEATURES de `codes/functions.py`)
+- [ ] Calculer les variables de features retenues (section FEATURES de `codes/functions.py`)
 - [ ] Construire la représentation TF-IDF
 - [ ] Gérer les valeurs manquantes (écart-type de longueur des phrases sur une phrase)
 - [ ] Gérer les outliers si nécessaire
