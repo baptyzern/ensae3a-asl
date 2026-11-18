@@ -25,6 +25,7 @@ from functions import (  # noqa: E402
     MLSUM_LINK,
     cut_to_length,
     looks_clean,
+    looks_like_refusal,
     normalise,
     sentence_prefixes,
     single_sentences,
@@ -36,6 +37,32 @@ from functions import (  # noqa: E402
 )
 
 # TEXT NORMALISATION -------------------------------------------------------------------------------
+
+
+class TestLooksLikeRefusal(unittest.TestCase):
+    """An answer that declines the task must never be saved as a text."""
+
+    def test_detects_refusals(self) -> None:
+        """Detect the refusals and fiction notes that Claude Haiku 5.5 wrote."""
+        for text in [
+            "I can't write this one. It would be a realistic news report about a real person.",
+            "I should say first that I won't write this as a report on a real actor.",
+            "*Note: I've made the MP and constituency fictional, since I can't write quotes.",
+            "Je ne peux pas rédiger cet article : il prêterait de fausses citations.",
+        ]:
+            with self.subTest(text=text):
+                self.assertTrue(looks_like_refusal(text))
+
+    def test_keeps_articles(self) -> None:
+        """Keep articles that quote someone in the first person or start with a quotation."""
+        for text in [
+            'Andy Murray has withdrawn from Wimbledon. "I can\'t give it my best," he said.',
+            '"I cannot in good conscience remain," the actor wrote on Tuesday.',
+            "« Je ne peux pas accepter ce résultat », a déclaré le candidat dimanche soir.",
+            "Notes from the Treasury show that the deficit fell in March.",
+        ]:
+            with self.subTest(text=text):
+                self.assertFalse(looks_like_refusal(text))
 
 
 class TestStripReasoning(unittest.TestCase):
@@ -55,6 +82,10 @@ class TestStripReasoning(unittest.TestCase):
         """Remove the <details type="reasoning"> block that Open WebUI returns."""
         text = '<details type="reasoning" done="true">\nhmm\n</details>\nBody.'
         self.assertEqual(strip_reasoning(text), "\nBody.")
+
+    def test_removes_mistral_think_block(self) -> None:
+        """Remove the [THINK]...[/THINK] block of the Mistral reasoning models."""
+        self.assertEqual(strip_reasoning("[THINK]plan\nmore[/THINK]Body."), "Body.")
 
     def test_keeps_block_with_mismatched_tags(self) -> None:
         """Keep a block whose closing tag differs from its opening tag."""

@@ -21,6 +21,7 @@ Usage, from the repository root:
     uv run python codes/2_generate_ai_texts.py --model gemma4-26b --language fr --limit 5
     uv run python codes/2_generate_ai_texts.py --model gemma4-26b --workers 8
     uv run python codes/2_generate_ai_texts.py --model gemma4-31b --workers 20
+    uv run python codes/2_generate_ai_texts.py --model claude-haiku-5.5 --extra-words 400
 """
 
 import argparse
@@ -37,7 +38,14 @@ import pandas as pd
 from dotenv import load_dotenv
 from tqdm import tqdm
 
-from functions import call_generator, cut_to_length, list_models, normalise, word_count
+from functions import (
+    call_generator,
+    cut_to_length,
+    list_models,
+    looks_like_refusal,
+    normalise,
+    word_count,
+)
 
 config = import_module("0_config")
 
@@ -61,12 +69,15 @@ load_dotenv(config.ROOT / ".env")
 # APIs and the Gemini client, "end_turn" for Anthropic), when it can be cut within the length range
 # of the human texts (config.MIN_WORDS to config.MAX_WORDS), and when the cut text is within
 # LENGTH_TOLERANCE of the length of its human counterpart, so that length never reveals the label.
-# A text cut by the token limit, refused, empty, too short or impossible to cut is logged but not
-# saved, and tried again later.
+# A text cut by the token limit, refused (looks_like_refusal), empty, too short or impossible to
+# cut is logged but not saved, and tried again later.
 ACCEPTED_FINISH_REASONS = ("stop", "end_turn")
 LENGTH_TOLERANCE = 0.15
 # Words asked beyond the length of the human text, so that the cut falls before the closing
 # sentences that a generator writes even when it is asked for an opening (see cut_to_length).
+# --extra-words raises it for the texts that a generator keeps writing too short: on 18 November
+# 2026, Claude Haiku 5.5 wrote about 60% of the length asked for 17 long texts, five passes in a
+# row, and these 17 texts were asked 400 extra words instead. The value is logged with each call.
 EXTRA_WORDS = 150
 # Seconds to wait before a new pass over the failed texts, so that a busy server can recover.
 PAUSE_BETWEEN_PASSES_S = 300
@@ -87,6 +98,12 @@ parser.add_argument(
 )
 parser.add_argument(
     "--language", choices=["en", "fr"], default=None, help="only the texts of one language"
+)
+parser.add_argument(
+    "--extra-words",
+    type=int,
+    default=EXTRA_WORDS,
+    help=f"words asked beyond the length of the human text (default {EXTRA_WORDS})",
 )
 parser.add_argument("--workers", type=int, default=2, help="parallel requests (default 2)")
 parser.add_argument(
@@ -119,7 +136,7 @@ if args.language is not None:
 
 # The prompt is written in the language of the human text. It gives the publication date of the
 # human text, written out ("3 January 2017", "1er janvier 2017"), and a target length equal to
-# the length of the human text rounded to 10 words, plus EXTRA_WORDS.
+# the length of the human text rounded to 10 words, plus EXTRA_WORDS (or --extra-words).
 human["date"] = [
     f"{'1er' if (language, date.day) == ('fr', 1) else date.day} "
     f"{config.MONTHS[language][date.month - 1]} {date.year}"
@@ -127,7 +144,7 @@ human["date"] = [
 ]
 human["prompt"] = [
     config.USER_PROMPT[language].format(
-        n_words=int(round(n_words, -1)) + EXTRA_WORDS,
+        n_words=int(round(n_words, -1)) + args.extra_words,
         section=config.SECTIONS[language][theme],
         date=date,
         title=title,
@@ -198,6 +215,7 @@ for number in range(1, args.passes + 1):
                     "prompt_version": config.PROMPT_VERSION,
                     "system_prompt": config.SYSTEM_PROMPT[text["language"]],
                     "prompt": text["prompt"],
+                    "extra_words": args.extra_words,
                     "max_output_tokens": config.MAX_OUTPUT_TOKENS,
                     "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
                 }
@@ -215,8 +233,10 @@ for number in range(1, args.passes + 1):
                         normalised, text["n_words"], config.MIN_WORDS, config.MAX_WORDS
                     )
                     n_words = 0 if cut is None else word_count(cut)
+                    refusal = looks_like_refusal(normalised)
                     accepted = (
                         result["finish_reason"] in ACCEPTED_FINISH_REASONS
+                        and not refusal
                         and abs(n_words - text["n_words"]) <= LENGTH_TOLERANCE * text["n_words"]
                     )
                     if accepted:
@@ -231,6 +251,7 @@ for number in range(1, args.passes + 1):
                         result,
                         full_n_words=full_n_words,
                         text_n_words=n_words,
+                        refusal=refusal,
                         status="ok" if accepted else "rejected",
                     )
                 counts[record["status"]] += 1

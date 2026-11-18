@@ -49,9 +49,11 @@ config = import_module("0_config")
 # (`<think>...</think>`), and strip_reasoning removes it.
 
 # A reasoning block written inside the content: a <think>, <thought> or <thinking> tag closed by
-# the same tag, or an Open WebUI <details> block.
+# the same tag, the [THINK]...[/THINK] block of the Mistral reasoning models (Ministral 3 on the PSE
+# server, should llama.cpp fail to parse it), or an Open WebUI <details> block.
 _REASONING = re.compile(
-    r"<(think|thought|thinking)>.*?</\1>|<details type=\"reasoning\".*?</details>",
+    r"<(think|thought|thinking)>.*?</\1>|\[THINK\].*?\[/THINK\]"
+    r"|<details type=\"reasoning\".*?</details>",
     flags=re.DOTALL | re.IGNORECASE,
 )
 # A first line that only introduces the text ("Sure, here is the article:").
@@ -102,6 +104,24 @@ def normalise(text: str, title: str | None = None) -> str:
     text = _MARKDOWN.sub("", text)
     text = _WHITESPACE.sub(" ", text)
     return text.strip()
+
+
+# A generator that declines the task says so in its first words ("I can't write this one", "Je ne
+# peux pas rédiger cet article"), or opens with a note saying that it made the people fictional.
+# On 18 November 2026, Claude Haiku 5.5 answered so to about 3% of the prompts, mostly about deaths,
+# illnesses or accusations involving real people, and some of these answers were as long as a
+# human text. A news article never opens with a first-person sentence outside quotation marks, so
+# the rule only looks at the very start of the text.
+_REFUSAL = re.compile(
+    r"^(?:\*?note\b|I (?:can't|cannot|won't|will not|should say)\b|I'm (?:not able|unable)\b"
+    r"|Je ne (?:peux|vais) pas (?:rédiger|écrire|produire)\b)",
+    flags=re.IGNORECASE,
+)
+
+
+def looks_like_refusal(text: str) -> bool:
+    """Return True when a normalised answer declines the task instead of writing the article."""
+    return bool(_REFUSAL.match(text))
 
 
 def word_count(text: str) -> int:
