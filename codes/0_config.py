@@ -18,6 +18,8 @@ METADATA = DATA / "metadata"
 OUTPUT = ROOT / "output"
 FIGURES = OUTPUT / "figures"
 TABLES = OUTPUT / "tables"
+# Written by 3_create_features.py: the annotated sentences (spaCy cache) and the features.
+FEATURES_DIR = DATA / "features"
 HUMAN_SOURCE = "human"
 SEED = 20261115
 
@@ -160,3 +162,12 @@ SECTIONS = {
 }
 
 MAX_OUTPUT_TOKENS = 16384
+
+# FEATURES -----------------------------------------------------------------------------------------
+
+# spaCy model of each language, used by 3_create_features.py to tag the sentences. They are
+# declared in pyproject.toml, so that `uv sync` installs them.
+SPACY_MODELS = {"en": "en_core_web_sm", "fr": "fr_core_news_sm"}
+
+# Largest number of sentences in a prefix, for the curve of F1 against the number of sentences.
+MAX_K = 10

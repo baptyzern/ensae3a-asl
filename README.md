@@ -88,40 +88,52 @@ AI and human texts both stop in the middle of the story.
 
 ### Features variables
 
+The typography of every text is normalised first (`normalise_typography`): the sources write
+quotes, apostrophes and dashes differently (gpt-6-luna only curly quotes, the BBC its asides
+with " - "), which would reveal the source rather than the style. Each text is split into
+sentences (`split_sentences`), each sentence is tagged with spaCy (`en_core_web_sm`,
+`fr_core_news_sm`), and the counts of the first k sentences are summed and turned into rates
+(`codes/3_create_features.py`). Words are spaCy tokens that contain a letter: "l'économie" and
+"don't" are two words each.
+
 | # | Variable | Definition |
 |---|---|---|
 | | **A. Length and rhythm** | |
 | 1 | `mean_sentence_length` | mean number of words per sentence |
-| 2 | `sd_sentence_length` | standard deviation of sentence length ("burstiness": humans vary more) |
-| 3 | `mean_word_length` | mean number of characters per word |
+| 2 | `sd_sentence_length` | standard deviation of sentence length ("burstiness": humans vary more; 0 for one sentence) |
+| 3 | `mean_word_length` | mean number of letters per word |
 | 4 | `share_long_words` | share of words with 7 letters or more |
 | | **B. Vocabulary** | |
-| 5 | `mattr` | type-token ratio averaged over 50-word windows (robust to length) |
-| 6 | `hapax_share` | share of word types that appear exactly once |
-| 7 | `function_word_share` | share of function words (the, of, and / le, de, et) |
-| 8 | `llm_marker_rate` | words that LLMs overuse (delve, pivotal, tapestry...) per 100 words |
+| 5 | `mattr` | type-token ratio of the lemmas averaged over 50-lemma windows (robust to length) |
+| 6 | `hapax_share` | share of the distinct lemmas that appear exactly once |
+| 7 | `function_word_share` | share of grammatical words (determiners, prepositions, pronouns, conjunctions, auxiliaries) |
+| 8 | `llm_marker_rate` | lemmas that LLMs overuse (delve, pivotal, tapestry... / crucial, paysage...) per 100 words |
 | | **C. Punctuation** | |
 | 9 | `commas_per_sentence` | commas per sentence |
-| 10 | `dash_rate` | em and en dashes per 100 words |
+| 10 | `dash_rate` | aside dashes per 100 words |
 | 11 | `colon_semicolon_rate` | colons and semicolons per 100 words |
 | 12 | `parenthesis_rate` | opening parentheses per 100 words |
 | 13 | `quote_rate` | quotation marks per 100 words (reported speech is common in human news) |
 | 14 | `question_exclamation_share` | share of sentences ending with ? or ! |
 | | **D. Style** | |
-| 15 | `first_person_rate` | first-person pronouns per 100 words |
+| 15 | `first_person_rate` | first-person pronouns and possessives per 100 words |
 | 16 | `digit_rate` | tokens containing a digit per 100 words (dates, amounts, scores) |
 | 17 | `capitalised_rate` | capitalised words not starting a sentence per 100 words (proper nouns) |
-| 18 | `contraction_rate` | contractions (don't, it's / l', qu') per 100 words |
-| 19 | `flesch_reading_ease` | Flesch reading-ease score (`textstat`) |
+| 18 | `contraction_rate` | English contractions (don't, it's, we're) per 100 words; 0 in French, where elisions are compulsory |
+| 19 | `flesch_reading_ease` | Flesch reading ease (English) or Kandel and Moles (French) |
 | 20 | `connector_rate` | share of sentences starting with a connector (Moreover, Furthermore / En outre, Par ailleurs) |
+| | **E. Grammar** | |
+| 21 | `adverb_rate` | adverbs, negations excluded, per 100 words |
+| 22 | `negation_rate` | negations per 100 words (not, never / pas, jamais) |
 
 ### Repository layout
 
 | Path | Content |
 |------|---------|
-| `codes/` | Numbered scripts, run in order (`0_config.py`, `1_build_human_corpus.py`, `2_generate_ai_texts.py`), and the functions they share with the notebook (`functions.py`: normalisation, sentences, cleaning rules of the human texts, corpus loading, API clients, features) |
+| `codes/` | Numbered scripts, run in order (`0_config.py`, `1_build_human_corpus.py`, `2_generate_ai_texts.py`, `3_create_features.py`), and the functions they share with the notebook (`functions.py`: normalisation, sentences, cleaning rules of the human texts, corpus loading, API clients, spaCy annotation, features) |
 | `data/texts/<source>/<text_id>.txt` | The corpus: `human/` and one folder per model, one text paragraph per file |
 | `data/metadata/` | `human.csv` (theme, title, origin of each human text), `generations/<model>.jsonl` (log of every API call) |
+| `data/features/` | `sentences.parquet` (counts and lemmas of every sentence, the spaCy cache), `features.parquet` (one row per text and per prefix of k sentences) |
 | `notebooks/ensae3a_asl.ipynb` | The Colab notebook: reproduces every figure and table of the report |
 | `output/figures/`, `output/tables/` | Figures and tables written by the notebook |
 | `paper/` | Report: `main.tex`, bibliography in `references.bib` |
@@ -137,7 +149,12 @@ uv run python codes/2_generate_ai_texts.py --list-models sspcloud
 uv run python codes/2_generate_ai_texts.py --model gemma4-26b --limit 12   # test run, 12 random texts
 uv run python codes/2_generate_ai_texts.py --model gemma4-26b --workers 8  # full run, resumable
 uv run python codes/2_generate_ai_texts.py --model gemma4-31b --workers 20 # Gemini API
+uv run python codes/3_create_features.py --limit 20   # test run of the features, 20 text_ids
+uv run python codes/3_create_features.py              # features of the whole corpus
 ```
+
+`3_create_features.py` caches the spaCy annotation in `data/features/sentences.parquet`: a
+later run only tags the sentences that are new or changed (`--reannotate` tags them all again).
 
 Models are listed in `codes/0_config.py`. The script skips texts already
 generated, so an interrupted run restarts where it stopped. Texts that failed

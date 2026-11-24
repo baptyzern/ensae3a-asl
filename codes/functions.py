@@ -1,17 +1,20 @@
 """
 Hold the functions shared by the numbered scripts and the notebook.
 
-The module has six sections:
-    TEXT NORMALISATION  normalise and word_count, applied identically to human and AI texts
-    SENTENCES           split_sentences and the sentence-prefix views of the corpus
+The module has seven sections:
+    TEXT NORMALISATION  normalise, word_count and normalise_typography, applied identically to
+                        human and AI texts
+    SENTENCES           split_sentences, the sentence table and the sentence-prefix views
     HUMAN TEXTS         trim and looks_clean, the cleaning rules of the BBC and Le Monde articles
     CORPUS              load_corpus, which reads data/texts/ into one DataFrame
     GENERATORS          call_generator and the clients of the OpenAI-compatible APIs, Gemini and
                         Anthropic
-    FEATURES            the list of the 20 stylometric features, implemented by the students
+    ANNOTATION          get_nlp and annotate, which tag every sentence with spaCy
+    FEATURES            the stylometric features: counts per sentence, summed over the first k
+                        sentences, then turned into rates
 
-It is imported by 1_build_human_corpus.py, 2_generate_ai_texts.py and the notebook, with
-`from functions import ...` once codes/ is on the import path.
+It is imported by 1_build_human_corpus.py, 2_generate_ai_texts.py, 3_create_features.py and the
+notebook, with `from functions import ...` once codes/ is on the import path.
 """
 
 import http.client
@@ -22,7 +25,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections import deque
+from collections import Counter, deque
 from functools import cache
 from importlib import import_module
 from pathlib import Path
@@ -127,6 +130,54 @@ def looks_like_refusal(text: str) -> bool:
 def word_count(text: str) -> int:
     """Return the number of whitespace-separated words in the text."""
     return len(text.split())
+
+
+# The sources write the same signs differently, and the difference would let a classifier tell
+# the source from its typography rather than from its style. On 24 November 2026, among about
+# 1,000 texts per source and language: gpt-6-luna wrote curly quotes (“ ”) in 976 of its English
+# texts and curly apostrophes (’) in all its French ones, while Claude Haiku 5.5 never did and the
+# BBC almost never did; Le Monde, as MLSUM gives it, mixes « » (472 texts) and " (383); and the
+# BBC writes its asides with a hyphen between spaces (" - ", 576 English texts), which no
+# generator does. normalise_typography therefore writes every quote as ", every apostrophe as '
+# and every aside dash as an en dash. The number of asides is kept, since it is a genuine trait of
+# style (577 human English texts have one, against 1 for Claude Haiku 5.5); only the sign changes.
+#
+# A few Le Monde texts start inside a quotation whose opening mark was lost ('Sustainia" aura-t-il
+# le même succès'). They are left as they are: a rule that restores the mark either missed the
+# texts that also end inside a quotation or added a mark to three Qwen texts. The English human
+# texts also have an odd number of quotes more often (23%, against 1 to 6% for the generators),
+# because a quotation that runs over several paragraphs is not closed at the end of each one. No
+# feature may therefore rely on quotes coming in pairs.
+
+# Opening and closing quotes, with the inner space of French typography (« mot » -> "mot").
+_QUOTE_OPEN = re.compile(r"[«“„]\s?")
+_QUOTE_CLOSE = re.compile(r"\s?[»”]")
+# Curly apostrophes and single quotes.
+_APOSTROPHE = re.compile(r"[’‘]")
+# An em dash is always an aside, glued or not ("in 2014—signals"). Before a punctuation mark, the
+# space after it is dropped ("Dallas —, un à Tokyo" -> "Dallas –, un à Tokyo").
+_EM_DASH_BEFORE_PUNCTUATION = re.compile(r"\s*—(?=[,.;:!?)])")
+_EM_DASH = re.compile(r"\s*—\s*")
+# A hyphen or an en dash after a space, and before a space or a punctuation mark ("veut-il croire
+# -, dépassé"). A glued hyphen ("well-known", "-5") or en dash (a range, "2017–2021") is left
+# alone.
+_SPACED_DASH = re.compile(r"(?<=\s)[-–](?=\s|[,.;:!?)])")
+# The rules apply in this order: the em dash before a punctuation mark comes before any em dash.
+_TYPOGRAPHY_RULES = [
+    (_QUOTE_OPEN, '"'),
+    (_QUOTE_CLOSE, '"'),
+    (_APOSTROPHE, "'"),
+    (_EM_DASH_BEFORE_PUNCTUATION, " –"),
+    (_EM_DASH, " – "),
+    (_SPACED_DASH, "–"),
+]
+
+
+def normalise_typography(text: str) -> str:
+    """Write every text with the same quotes, apostrophes and aside dashes."""
+    for pattern, replacement in _TYPOGRAPHY_RULES:
+        text = pattern.sub(replacement, text)
+    return text.strip()
 
 
 # SENTENCES ----------------------------------------------------------------------------------------
@@ -255,6 +306,26 @@ def single_sentences(corpus: pd.DataFrame) -> pd.DataFrame:
         for position, sentence in enumerate(split_sentences(record.text), start=1)
     ]
     return pd.DataFrame(rows)
+
+
+def sentence_table(corpus: pd.DataFrame) -> pd.DataFrame:
+    """Return one row per sentence, the table from which the features are computed.
+
+    The sentences are always split by split_sentences, never by spaCy: on 19 November 2026, spaCy
+    cut the texts that start inside a quotation into fragments ('Sustainia"', '", assure François
+    Bayrou.'), and these texts are all human, so its errors would have depended on the label.
+
+    Returns
+    -------
+    DataFrame
+        One row per sentence, with the columns of ``corpus`` except ``n_words`` (which counts the
+        words of the whole text), ``text`` holding the sentence, ``position`` (from 1) and
+        ``n_sentences`` (the number of sentences of the whole text).
+    """
+    sentences = single_sentences(corpus.drop(columns="n_words"))
+    return sentences.assign(
+        n_sentences=sentences.groupby(["source", "text_id"])["position"].transform("max")
+    )
 
 
 # HUMAN TEXTS --------------------------------------------------------------------------------------
@@ -458,9 +529,19 @@ def trim(text: str, low: int, high: int) -> str | None:
 # load_corpus returns one row per text, with the columns text_id (shared by a human text and its AI
 # counterparts), source ("human" or a generator key of MODELS in 0_config.py), label (0 for human,
 # 1 for AI), language ("en" or "fr"), theme, n_words and text. The language and the theme come
-# from data/metadata/human.csv.
+# from data/metadata/human.csv. The typography is normalised (normalise_typography), and n_words
+# is counted after it, since a French « » between spaces counted as a word before.
 
 CORPUS_COLUMNS = ["text_id", "source", "label", "language", "theme", "n_words", "text"]
+
+# Human texts that the cleaning rules missed, dropped from the analyses together with their AI
+# counterparts (same text_id). Replacing them would change the sample drawn by
+# 1_build_human_corpus.py, and with it every AI text.
+EXCLUDED_TEXT_IDS = {
+    # A photo caption, its credit and a crosshead: "Méka Brunel à Paris, le 15 avril 2014. /
+    # Antoine Doyen Solides". RESIDUE looks for a credit after a letter, not after ". /".
+    "fr_economy_160": "photo caption and credit left by the cleaning",
+}
 
 
 def _read_text(path: Path) -> dict[str, str | int]:
@@ -486,15 +567,25 @@ def _read_texts(texts_dir: Path) -> pd.DataFrame:
     )
 
 
-def load_corpus() -> pd.DataFrame:
-    """Return every text of data/texts/, human and AI, with its label, language and theme."""
+def load_corpus(typography: bool = True) -> pd.DataFrame:
+    """Return every text of data/texts/, human and AI, with its label, language and theme.
+
+    The texts of EXCLUDED_TEXT_IDS are left out. With ``typography=False``, the texts keep the
+    signs that their source wrote, which only serves to show the effect of normalise_typography.
+    """
     human = pd.read_csv(config.METADATA / "human.csv", usecols=["text_id", "language", "theme"])
-    return (
+    corpus = (
         _read_texts(config.TEXTS)
+        .loc[~pd.col("text_id").isin(list(EXCLUDED_TEXT_IDS))]
         .merge(human, on="text_id", how="left", validate="many_to_one")
         .assign(label=(pd.col("source") != config.HUMAN_SOURCE).astype(int))
-        .loc[:, CORPUS_COLUMNS]
     )
+    if typography:
+        corpus = corpus.assign(
+            text=pd.col("text").map(normalise_typography),
+            n_words=pd.col("text").map(word_count),
+        )
+    return corpus.loc[:, CORPUS_COLUMNS].reset_index(drop=True)
 
 
 # GENERATORS ---------------------------------------------------------------------------------------
@@ -795,108 +886,517 @@ def call_generator(model_key: str, language: str, user_prompt: str) -> dict[str,
     return result | {"seconds": round(time.monotonic() - start, 1)}
 
 
+# ANNOTATION ---------------------------------------------------------------------------------------
+#
+# Every sentence is tagged with spaCy (part of speech, morphological features, lemma), one model per
+# language (SPACY_MODELS in 0_config.py). The sentences are split beforehand by split_sentences
+# (see sentence_table), so the parser, which spaCy uses to find sentence boundaries, is switched off
+# along with the named entities; the tagger, the morphologiser and the lemmatiser are enough.
+#
+# Loading a model takes a few seconds and several hundred megabytes, so each one is loaded once
+# (get_nlp), and annotate sends all the sentences of a language to it in one stream (nlp.pipe),
+# which tags them in batches. The `spacy` and `textstat` packages are imported inside the
+# functions, like the API clients, so that the notebook can read the features on Colab without
+# them.
+
+SPACY_BATCH_SIZE = 256
+
+
+@cache
+def get_nlp(language: str) -> Any:
+    """Load the spaCy model of a language once, without the parser and the named entities."""
+    import spacy
+
+    return spacy.load(config.SPACY_MODELS[language], disable=["parser", "ner"])
+
+
+def annotate(sentences: pd.DataFrame) -> pd.DataFrame:
+    """Return the sentence table with the counts of sentence_counts as extra columns.
+
+    Parameters
+    ----------
+    sentences : DataFrame
+        One row per sentence, with at least the columns ``language`` and ``text`` (see
+        sentence_table).
+
+    Returns
+    -------
+    DataFrame
+        The rows of ``sentences``, in the same order, with one column per key of
+        sentence_counts.
+    """
+    import textstat
+    from tqdm import tqdm
+
+    parts = []
+    for language, group in sentences.groupby("language", sort=True):
+        # textstat counts the syllables with the hyphenation rules of one language at a time.
+        textstat.set_lang(language)
+        docs = get_nlp(language).pipe(group["text"], batch_size=SPACY_BATCH_SIZE)
+        counts = [
+            sentence_counts(doc, language)
+            for doc in tqdm(docs, total=len(group), desc=f"spaCy {language}")
+        ]
+        parts.append(group.join(pd.DataFrame(counts, index=group.index)))
+    return pd.concat(parts).loc[sentences.index]
+
+
 # FEATURES -----------------------------------------------------------------------------------------
 #
-# The 20 stylometric features computed for every text feed the interpretable model (penalised
-# logistic regression), gradient boosting and the MLP. The TF-IDF representation used by the
-# linear SVM is built separately, with scikit-learn's TfidfVectorizer.
+# The features feed the interpretable model (penalised logistic regression), gradient boosting and
+# the MLP. The TF-IDF representation used by the linear SVM is built separately, from the text of
+# each view (sentence_prefixes), with scikit-learn's TfidfVectorizer.
 #
-# Every feature is a rate or a mean, never a raw count, so that it keeps the same meaning on a
-# one-sentence prefix and on a full paragraph (see the SENTENCES section and the analysis of F1 as
-# a function of the number of sentences).
+# They are computed in three steps, so that the curve of F1 against the number of sentences k
+# costs no more than the full texts:
+#     1. sentence_counts returns, for each sentence, COUNTS only (words, commas, adverbs...), never
+#        rates, together with the list of its lemmas;
+#     2. prefix_counts sums the counts over the first k sentences of each text, k = 1, ..., max_k,
+#        and over the whole text;
+#     3. rates turns the sums into the features (rates per 100 words, means per sentence, Flesch),
+#        and vocabulary_by_prefix computes the two features that cannot be summed (hapax_share and
+#        mattr) from the lemmas of each prefix.
+# A feature is therefore always a rate or a mean, never a raw count, and keeps the same meaning on
+# a one-sentence prefix and on a full paragraph.
 #
-# This section only fixes the list of features and their definitions. The students write the
-# implementation themselves, because the course guidelines ask to limit AI-generated code in the
-# graded notebook. The `textstat` package gives the syllable count that feature 19 needs.
+# Words are spaCy tokens that contain a letter and are not punctuation: the French elision is a
+# word of its own ("l'" + "économie"), and so is the English clitic ("do" + "n't"). The count
+# differs from word_count, which splits at spaces, but it is the same for human and AI texts.
+#
+# Everything that depends on the language is a dict keyed by the language.
 
-# Words that LLMs overuse relative to human writers (Liang et al. 2024; Kobak et al. 2025). The
-# list should be extended after a first look at the corpus, on the training set only, so that no
-# information leaks from the test set. The corpus is bilingual: the French texts need their own
-# lists (e.g. « crucial », « paysage », « en outre », « par ailleurs »), and so do the stop words,
-# the contractions (l', qu', d') and the connectors.
-LLM_MARKER_WORDS = [
-    "delve",
-    "delves",
-    "tapestry",
-    "intricate",
-    "pivotal",
-    "crucial",
-    "realm",
-    "landscape",
-    "foster",
-    "fosters",
-    "underscore",
-    "underscores",
-    "showcase",
-    "showcasing",
-    "seamless",
-    "multifaceted",
-    "testament",
-    "vibrant",
-    "navigate",
-    "navigating",
-    "nuanced",
-    "comprehensive",
-    "notably",
-    "furthermore",
+# Lemmas that LLMs overuse relative to human writers (Liang et al. 2024; Kobak et al. 2025). The
+# lists are a first guess: they should be revised after a first look at the corpus, on the
+# training set only, so that no information leaks from the test set. Multi-word markers ("in
+# addition", "par ailleurs") cannot match a single lemma; at the start of a sentence they are
+# counted by CONNECTORS.
+LLM_MARKER_LEMMAS = {
+    "en": frozenset(
+        {
+            "delve",
+            "tapestry",
+            "intricate",
+            "pivotal",
+            "crucial",
+            "realm",
+            "landscape",
+            "foster",
+            "underscore",
+            "showcase",
+            "seamless",
+            "multifaceted",
+            "testament",
+            "vibrant",
+            "navigate",
+            "nuanced",
+            "comprehensive",
+            "notably",
+            "furthermore",
+        }
+    ),
+    "fr": frozenset(
+        {
+            "crucial",
+            "essentiel",
+            "paysage",
+            "souligner",
+            "incarner",
+            "illustrer",
+            "témoigner",
+            "dynamique",
+            "inédit",
+            "incontournable",
+        }
+    ),
+}
+
+# Connectors counted by connector_rate when they open a sentence (after a possible quote or
+# bracket), followed by a space or a comma.
+CONNECTORS = {
+    "en": [
+        "Moreover",
+        "Furthermore",
+        "Additionally",
+        "However",
+        "Overall",
+        "Ultimately",
+        "In addition",
+        "In conclusion",
+        "Notably",
+        "Importantly",
+    ],
+    "fr": [
+        "En outre",
+        "Par ailleurs",
+        "De plus",
+        "Cependant",
+        "Toutefois",
+        "Néanmoins",
+        "En effet",
+        "Ainsi",
+        "Enfin",
+        "En conclusion",
+    ],
+}
+
+# Parts of speech that are not words, and those left out of the lemmas (hapax_share, mattr).
+_NON_WORD_POS = frozenset({"PUNCT", "SYM", "SPACE"})
+_NON_LEMMA_POS = _NON_WORD_POS | {"NUM"}
+# Grammatical words, counted by function_word_share: the same definition in both languages,
+# where a list of stop words would differ.
+_FUNCTION_POS = frozenset({"DET", "ADP", "PRON", "CCONJ", "SCONJ", "AUX", "PART"})
+# English contractions, which spaCy splits from their host ("do" + "n't", "it" + "'s"). "'s" is a
+# contraction only as a verb (AUX: is, has), not as the possessive (PART: the firm's). French
+# elisions are compulsory, so they say nothing about style and are not counted.
+_EN_CONTRACTIONS = frozenset({"n't", "'re", "'ve", "'ll", "'m", "'d"})
+# An aside dash, after normalise_typography: an en dash after a space. "2017–2021" is not one.
+_ASIDE_DASH = re.compile(r"(?<=\s)–")
+# A long word has at least this many letters.
+LONG_WORD = 7
+# Width of the windows of the moving-average type-token ratio.
+MATTR_WINDOW = 50
+# Flesch reading ease = intercept - a * words per sentence - b * syllables per word, with the
+# English coefficients of Flesch (1948) and the French ones of Kandel and Moles (1958).
+FLESCH = {"en": (206.835, 1.015, 84.6), "fr": (207.0, 1.015, 73.6)}
+
+
+def _is_word(token: Any) -> bool:
+    """Return True for a token that contains a letter and is not punctuation."""
+    return token.pos_ not in _NON_WORD_POS and any(char.isalpha() for char in token.text)
+
+
+def _n_letters(token: Any) -> int:
+    """Return the number of letters of a token, without apostrophes or hyphens."""
+    return sum(char.isalpha() for char in token.text)
+
+
+def sentence_counts(doc: Any, language: str) -> dict[str, Any]:
+    """Return the additive counts of one sentence, and its lemmas.
+
+    `doc` is one sentence, normalised by normalise_typography and tagged by get_nlp(language).
+    Every value but ``lemmas`` is a count or a 0/1 indicator, so that the values of the first k
+    sentences can be summed (prefix_counts). textstat must be set to the language beforehand
+    (annotate does it).
+    """
+    import textstat
+
+    text = doc.text
+    words = [token for token in doc if _is_word(token)]
+    letters = [_n_letters(token) for token in words]
+    # The first word of the sentence, after a possible opening quote or bracket.
+    first_word = words[0].i if words else None
+    # The start of the sentence without quote or bracket, to find a connector.
+    opening = text.lstrip('"( ')
+
+    return {
+        # A. Length and rhythm.
+        "n_words": len(words),
+        "n_letters": sum(letters),
+        "n_long_words": sum(n >= LONG_WORD for n in letters),
+        "n_syllables": textstat.syllable_count(text),
+        # B. Vocabulary.
+        "n_function_words": sum(token.pos_ in _FUNCTION_POS for token in words),
+        "n_llm_markers": sum(
+            token.lemma_.lower() in LLM_MARKER_LEMMAS[language] for token in words
+        ),
+        # C. Punctuation.
+        "n_commas": text.count(","),
+        "n_dashes": len(_ASIDE_DASH.findall(text)),
+        "n_colons_semicolons": text.count(":") + text.count(";"),
+        "n_parentheses": text.count("("),
+        "n_quotes": text.count('"'),
+        "ends_question_exclamation": int(text.rstrip('" )').endswith(("?", "!"))),
+        # D. Style.
+        # Pronouns and possessive determiners only: with the verbs ("nous avons"), the same
+        # person would be counted twice.
+        "n_first_person": sum(
+            "1" in token.morph.get("Person") and token.pos_ in {"PRON", "DET"} for token in doc
+        ),
+        "n_digit_tokens": sum(any(char.isdigit() for char in token.text) for token in doc),
+        # A capital letter outside the first word, and not right after a quote or a colon (the
+        # start of a quotation): mostly proper nouns.
+        "n_capitalised_inner": sum(
+            token.text[0].isupper()
+            and token.i != first_word
+            and (token.i == 0 or doc[token.i - 1].text not in {'"', ":"})
+            for token in words
+        ),
+        "n_contractions": (
+            sum(
+                token.text.lower() in _EN_CONTRACTIONS
+                or (token.text.lower() == "'s" and token.pos_ == "AUX")
+                for token in doc
+            )
+            if language == "en"
+            else 0
+        ),
+        "starts_with_connector": int(
+            any(opening.startswith((c + " ", c + ",")) for c in CONNECTORS[language])
+        ),
+        # E. Grammar.
+        # spaCy tags the French "ne" and "pas" as negative adverbs: the negations are left out of
+        # the adverbs and counted apart, without "ne", so that a negation counts once in French as
+        # "not" does in English.
+        "n_adverbs": sum(
+            token.pos_ == "ADV" and "Neg" not in token.morph.get("Polarity") for token in words
+        ),
+        "n_negations": sum(
+            "Neg" in token.morph.get("Polarity") and token.lemma_.lower() != "ne" for token in words
+        ),
+        # The lemmas in lower case, without punctuation, symbols and numbers.
+        "lemmas": [
+            token.lemma_.lower()
+            for token in doc
+            if token.pos_ not in _NON_LEMMA_POS and any(char.isalpha() for char in token.text)
+        ],
+    }
+
+
+# The columns of sentence_counts that prefix_counts sums.
+COUNT_COLUMNS = [
+    "n_words",
+    "n_letters",
+    "n_long_words",
+    "n_syllables",
+    "n_function_words",
+    "n_llm_markers",
+    "n_commas",
+    "n_dashes",
+    "n_colons_semicolons",
+    "n_parentheses",
+    "n_quotes",
+    "ends_question_exclamation",
+    "n_first_person",
+    "n_digit_tokens",
+    "n_capitalised_inner",
+    "n_contractions",
+    "starts_with_connector",
+    "n_adverbs",
+    "n_negations",
 ]
+# The columns that identify a text, kept in every table of features.
+ID_COLUMNS = ["text_id", "source", "label", "language", "theme"]
+# One view of a text: its first k sentences, or the whole text (full = True, k = n_sentences).
+VIEW_COLUMNS = ["source", "text_id", "k"]
 
-# Connectors counted by connector_rate when they open a sentence.
-SENTENCE_INITIAL_CONNECTORS = [
-    "Moreover",
-    "Furthermore",
-    "Additionally",
-    "However",
-    "Overall",
-    "Ultimately",
-    "In addition",
-    "In conclusion",
-    "Notably",
-    "Importantly",
-]
 
-# The name and the definition of each feature, in the order of the README.
+def prefix_counts(annotated: pd.DataFrame, max_k: int = 10) -> pd.DataFrame:
+    """Return the counts of sentence_counts summed over the first k sentences of each text.
+
+    A text with fewer than k sentences is skipped for that k, so that every point of the curve
+    rests on texts that genuinely have k sentences.
+
+    Parameters
+    ----------
+    annotated : DataFrame
+        One row per sentence, as returned by annotate.
+    max_k : int
+        Largest number of sentences in a prefix.
+
+    Returns
+    -------
+    DataFrame
+        One row per prefix k = 1, ..., max_k of each text, plus one row for the whole text, with
+        ``full`` False and True respectively. ``k`` is the number of sentences summed (the number
+        of sentences of the text when ``full`` is True). The counts of COUNT_COLUMNS are summed,
+        and ``n_words_squared`` sums the squared sentence lengths, from which rates derives their
+        standard deviation.
+    """
+    ordered = annotated.sort_values(["source", "text_id", "position"]).reset_index(drop=True)
+    summed = (
+        ordered.assign(n_words_squared=pd.col("n_words") ** 2)
+        .groupby(["source", "text_id"])[[*COUNT_COLUMNS, "n_words_squared"]]
+        .cumsum()
+    )
+    prefixes = ordered[[*ID_COLUMNS, "position", "n_sentences"]].join(summed)
+    prefixes = prefixes.rename(columns={"position": "k"})
+    return pd.concat(
+        [
+            prefixes.loc[pd.col("k") <= max_k].assign(full=False),
+            prefixes.loc[pd.col("k") == pd.col("n_sentences")].assign(full=True),
+        ],
+        ignore_index=True,
+    )
+
+
+def _window_ttrs(lemmas: list[str], window: int) -> list[float]:
+    """Return the type-token ratio of every window of `window` consecutive lemmas, in order.
+
+    The window slides one lemma at a time, and its counts are updated rather than recomputed, so
+    the cost grows with the length of the text, not with its square.
+    """
+    if len(lemmas) < window:
+        return []
+    counts = Counter(lemmas[:window])
+    ratios = [len(counts) / window]
+    for i in range(window, len(lemmas)):
+        counts[lemmas[i]] += 1
+        counts[lemmas[i - window]] -= 1
+        if counts[lemmas[i - window]] == 0:
+            del counts[lemmas[i - window]]
+        ratios.append(len(counts) / window)
+    return ratios
+
+
+def vocabulary_features(
+    lemmas_per_sentence: list[list[str]], max_k: int, window: int = MATTR_WINDOW
+) -> list[dict[str, Any]]:
+    """Return hapax_share and mattr for the prefixes k = 1, ..., max_k and the whole of one text.
+
+    Neither feature can be summed over sentences, since a lemma unique in sentence 1 may come
+    back in sentence 3: they are computed on the lemmas of the whole prefix.
+        hapax_share  share of the distinct lemmas that occur exactly once
+        mattr        mean type-token ratio over the windows of `window` lemmas inside the prefix;
+                     the plain type-token ratio when the prefix is shorter than one window
+    The rows carry ``k`` only, and match the prefixes of prefix_counts on (source, text_id, k).
+    """
+    all_lemmas = [lemma for lemmas in lemmas_per_sentence for lemma in lemmas]
+    ratios = _window_ttrs(all_lemmas, window)
+    n_sentences = len(lemmas_per_sentence)
+    counts: Counter[str] = Counter()
+    n_lemmas = 0
+    rows = []
+    for k, lemmas in enumerate(lemmas_per_sentence, start=1):
+        counts.update(lemmas)
+        n_lemmas += len(lemmas)
+        if k > max_k and k < n_sentences:
+            continue
+        if n_lemmas == 0:
+            hapax_share = mattr = float("nan")
+        else:
+            hapax_share = sum(count == 1 for count in counts.values()) / len(counts)
+            # The windows that lie entirely inside the first n_lemmas lemmas.
+            inside = ratios[: n_lemmas - window + 1]
+            mattr = sum(inside) / len(inside) if inside else len(counts) / n_lemmas
+        rows.append({"k": k, "hapax_share": hapax_share, "mattr": mattr})
+    return rows
+
+
+def vocabulary_by_prefix(annotated: pd.DataFrame, max_k: int = 10) -> pd.DataFrame:
+    """Return hapax_share and mattr for every prefix of every text (see vocabulary_features)."""
+    ordered = annotated.sort_values(["source", "text_id", "position"])
+    rows = [
+        {"source": source, "text_id": text_id, **row}
+        for (source, text_id), sentences in ordered.groupby(["source", "text_id"], sort=False)
+        # Lemmas read back from Parquet are arrays: list() turns them back into lists.
+        for row in vocabulary_features([list(lemmas) for lemmas in sentences["lemmas"]], max_k)
+    ]
+    return pd.DataFrame(rows, columns=[*VIEW_COLUMNS, "hapax_share", "mattr"])
+
+
+# The features, in the order of the README, with their definition.
 FEATURES = {
     # A. Length and rhythm.
     "mean_sentence_length": "mean number of words per sentence",
-    "sd_sentence_length": (
-        "standard deviation of sentence length (burstiness; NaN for one sentence, impute 0)"
-    ),
-    "mean_word_length": "mean number of characters per word",
-    "share_long_words": "share of words with 7 letters or more",
+    "sd_sentence_length": "standard deviation of sentence length (burstiness; 0 for one sentence)",
+    "mean_word_length": "mean number of letters per word",
+    "share_long_words": f"share of words with {LONG_WORD} letters or more",
     # B. Vocabulary.
-    "mattr": "moving-average type-token ratio over 50-word windows (robust to length)",
-    "hapax_share": "share of word types that appear exactly once",
-    "function_word_share": "share of words in a stop-word list (the, of, and, ...)",
-    "llm_marker_rate": "occurrences of LLM_MARKER_WORDS per 100 words",
+    "mattr": f"moving-average type-token ratio of the lemmas, over {MATTR_WINDOW}-lemma windows",
+    "hapax_share": "share of the distinct lemmas that occur exactly once",
+    "function_word_share": "share of grammatical words (DET, ADP, PRON, CCONJ, SCONJ, AUX, PART)",
+    "llm_marker_rate": "lemmas of LLM_MARKER_LEMMAS per 100 words",
     # C. Punctuation.
     "commas_per_sentence": "number of commas per sentence",
-    "dash_rate": "em and en dashes per 100 words",
+    "dash_rate": "aside dashes per 100 words",
     "colon_semicolon_rate": "colons and semicolons per 100 words",
     "parenthesis_rate": "opening parentheses per 100 words",
     "quote_rate": "quotation marks per 100 words (reported speech is common in human news)",
     "question_exclamation_share": "share of sentences ending with ? or !",
-    # D. Style and grammar.
-    "first_person_rate": "I, me, my, we, us, our per 100 words",
+    # D. Style.
+    "first_person_rate": "first-person pronouns and possessives per 100 words",
     "digit_rate": "tokens containing a digit per 100 words (dates, amounts, scores)",
-    "capitalised_rate": (
-        "capitalised words not in sentence-initial position per 100 words (proper nouns)"
-    ),
-    "contraction_rate": "contractions (don't, it's, we're) per 100 words",
-    "flesch_reading_ease": "Flesch reading ease score (textstat.flesch_reading_ease)",
-    "connector_rate": "share of sentences starting with SENTENCE_INITIAL_CONNECTORS",
+    "capitalised_rate": "capitalised words outside the start of a sentence per 100 words",
+    "contraction_rate": "English contractions (n't, 's as a verb, 're, 've...) per 100 words",
+    "flesch_reading_ease": "Flesch reading ease (English) or Kandel and Moles (French)",
+    "connector_rate": "share of sentences starting with one of CONNECTORS",
+    # E. Grammar.
+    "adverb_rate": "adverbs, negations excluded, per 100 words",
+    "negation_rate": "negations per 100 words (not, n't, never / pas, jamais, plus...)",
 }
-assert len(FEATURES) == 20, "the report and the README describe exactly 20 features"
-
-# An optional 21st feature, beyond the course, would be the perplexity of the text under a small
-# language model (GPT-2 small via transformers, which runs on a Colab CPU). Perplexity is the core
-# signal of zero-shot detectors (DetectGPT, Binoculars), so it makes a good benchmark for the 20
-# hand-made features above.
 
 
-def compute_features(text: str) -> dict[str, float]:
-    """Return the 20 features of FEATURES for one text."""
-    raise NotImplementedError(
-        "compute_features is left to the students: write one small function per feature group "
-        "(A to D)."
+def rates(prefixes: pd.DataFrame) -> pd.DataFrame:
+    """Turn the counts summed by prefix_counts into the features of FEATURES, but the vocabulary.
+
+    Returns
+    -------
+    DataFrame
+        The identifying columns of ``prefixes`` (ID_COLUMNS, k, n_sentences, full, n_words) and
+        one column per feature of FEATURES, except hapax_share and mattr
+        (vocabulary_by_prefix). A prefix without any word gets missing rates.
+    """
+    k = prefixes["k"]
+    words = prefixes["n_words"].where(prefixes["n_words"] > 0)
+
+    def per_100_words(column: str) -> pd.Series:
+        return 100 * prefixes[column] / words
+
+    # Sample variance of the sentence lengths from the sums of the lengths and of their squares:
+    # (sum of x^2 - (sum of x)^2 / k) / (k - 1), set to 0 for one sentence. Rounding errors can
+    # make it slightly negative, hence the clip.
+    variance = (prefixes["n_words_squared"] - prefixes["n_words"] ** 2 / k) / (k - 1)
+    variance = variance.where(k > 1, 0.0).clip(lower=0)
+    intercept, per_sentence, per_syllable = (
+        prefixes["language"].map({language: c[i] for language, c in FLESCH.items()})
+        for i in range(3)
+    )
+
+    features = pd.DataFrame(
+        {
+            "mean_sentence_length": prefixes["n_words"] / k,
+            "sd_sentence_length": variance**0.5,
+            "mean_word_length": prefixes["n_letters"] / words,
+            "share_long_words": prefixes["n_long_words"] / words,
+            "function_word_share": prefixes["n_function_words"] / words,
+            "llm_marker_rate": per_100_words("n_llm_markers"),
+            "commas_per_sentence": prefixes["n_commas"] / k,
+            "dash_rate": per_100_words("n_dashes"),
+            "colon_semicolon_rate": per_100_words("n_colons_semicolons"),
+            "parenthesis_rate": per_100_words("n_parentheses"),
+            "quote_rate": per_100_words("n_quotes"),
+            "question_exclamation_share": prefixes["ends_question_exclamation"] / k,
+            "first_person_rate": per_100_words("n_first_person"),
+            "digit_rate": per_100_words("n_digit_tokens"),
+            "capitalised_rate": per_100_words("n_capitalised_inner"),
+            "contraction_rate": per_100_words("n_contractions"),
+            "flesch_reading_ease": intercept
+            - per_sentence * prefixes["n_words"] / k
+            - per_syllable * prefixes["n_syllables"] / words,
+            "connector_rate": prefixes["starts_with_connector"] / k,
+            "adverb_rate": per_100_words("n_adverbs"),
+            "negation_rate": per_100_words("n_negations"),
+        },
+        index=prefixes.index,
+    )
+    return prefixes[[*ID_COLUMNS, "k", "n_sentences", "full", "n_words"]].join(features)
+
+
+def compute_features(annotated: pd.DataFrame, max_k: int = 10) -> pd.DataFrame:
+    """Return the features of every text and of its first k sentences, k = 1, ..., max_k.
+
+    Parameters
+    ----------
+    annotated : DataFrame
+        One row per sentence, as returned by annotate (or read back from its Parquet cache).
+    max_k : int
+        Largest number of sentences in a prefix.
+
+    Returns
+    -------
+    DataFrame
+        One row per view of a text: ID_COLUMNS; ``k``, the number of sentences of the view;
+        ``n_sentences``, that of the whole text; ``full``, True for the whole text; ``n_words``;
+        and one column per feature of FEATURES. Keep ``full`` True to compare the classifiers on
+        the paragraphs, and ``full`` False with a given k for the curve against k.
+    """
+    return (
+        rates(prefix_counts(annotated, max_k))
+        .merge(
+            vocabulary_by_prefix(annotated, max_k),
+            on=VIEW_COLUMNS,
+            how="left",
+            validate="many_to_one",
+        )
+        .loc[:, [*ID_COLUMNS, "k", "n_sentences", "full", "n_words", *FEATURES]]
     )

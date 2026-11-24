@@ -36,3 +36,6 @@ wheels/
 # Claude Code: instructions and local traces stay out of the repository
 CLAUDE.md
 .claude/
+
+# Test runs of 3_create_features.py (--limit): only the files of the full corpus are versioned
+data/features/*_limit*.parquet

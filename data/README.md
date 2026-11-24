@@ -11,10 +11,18 @@ data/
 ├── texts/
 │   ├── human/<text_id>.txt        human texts (BBC 2017-2021, Le Monde 2012-2018)
 │   └── <model>/<text_id>.txt      one folder per generator of codes/0_config.py
-└── metadata/
-    ├── human.csv                  theme, title, description, date, URL of each human text
-    └── generations/<model>.jsonl  one log per generator, one line per API call: prompt, raw output, tokens, status
+├── metadata/
+│   ├── human.csv                  theme, title, description, date, URL of each human text
+│   └── generations/<model>.jsonl  one log per generator, one line per API call: prompt, raw output, tokens, status
+└── features/                      written by codes/3_create_features.py
+    ├── sentences.parquet          one row per sentence: spaCy counts and lemmas (cache of the annotation)
+    └── features.parquet           one row per text and per prefix of its first k sentences: the features
 ```
+
+The texts are stored as their sources wrote them. `load_corpus` (`codes/functions.py`)
+normalises their typography when it reads them (`normalise_typography`: one kind of quote,
+apostrophe and aside dash), and leaves out the human texts of `EXCLUDED_TEXT_IDS` that the
+cleaning rules missed (`fr_economy_160`, a photo caption), together with their AI counterparts.
 
 Each `.txt` file holds one paragraph of plain prose, normalised identically for
 human and AI texts (`normalise` in `codes/functions.py`). A human text and its AI counterparts

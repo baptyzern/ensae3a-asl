@@ -1,14 +1,16 @@
 """
 Test the shared functions of codes/functions.py.
 
-The tests cover the normalisation, the sentence splitter and the cleaning rules of the human
-texts. Each cleaning case comes from a residue found in the human corpus on 15 November 2026, or
-from a sentence that a rule must leave alone.
+The tests cover the normalisation, the sentence splitter, the cleaning rules of the human texts
+and the computation of the features (the spaCy counts only when the models are installed). Each
+cleaning case comes from a residue found in the human corpus on 15 November 2026, or from a
+sentence that a rule must leave alone.
 
 Run from the repository root:
     uv run python -m unittest discover -s tests -v
 """
 
+import statistics
 import sys
 import unittest
 from pathlib import Path
@@ -20,19 +22,28 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "codes"))
 
 from functions import (  # noqa: E402
+    COUNT_COLUMNS,
+    FEATURES,
     MLSUM_CROSSHEAD,
     MLSUM_LEFTOVER_CREDIT,
     MLSUM_LINK,
+    annotate,
+    compute_features,
     cut_to_length,
     looks_clean,
     looks_like_refusal,
     normalise,
+    normalise_typography,
+    prefix_counts,
+    rates,
     sentence_prefixes,
+    sentence_table,
     single_sentences,
     split_sentences,
     strip_reasoning,
     strip_title,
     trim,
+    vocabulary_features,
     word_count,
 )
 
@@ -168,6 +179,39 @@ class TestWordCount(unittest.TestCase):
     def test_empty_text(self) -> None:
         """Return zero for a text that has only whitespace."""
         self.assertEqual(word_count(" \n "), 0)
+
+
+class TestNormaliseTypography(unittest.TestCase):
+    """Every source must write its quotes, apostrophes and aside dashes the same way."""
+
+    def test_quotes(self) -> None:
+        """Write French, curly and straight quotes as one straight quote, without inner space."""
+        self.assertEqual(
+            normalise_typography("Il a dit « non » puis “oui”."), 'Il a dit "non" puis "oui".'
+        )
+        self.assertEqual(normalise_typography("C'est fini. » Puis"), "C'est fini.\" Puis")
+
+    def test_apostrophes(self) -> None:
+        """Write curly apostrophes as straight ones."""
+        self.assertEqual(normalise_typography("l’Écosse, the firm’s"), "l'Écosse, the firm's")
+
+    def test_aside_dashes(self) -> None:
+        """Write spaced hyphens, en dashes and every em dash as one spaced en dash."""
+        for text, expected in [
+            ("the level - where", "the level – where"),
+            ("the level – where", "the level – where"),
+            ("the level — where", "the level – where"),
+            ("in 2014—signals", "in 2014 – signals"),
+            ("et Dallas —, un à Tokyo", "et Dallas –, un à Tokyo"),
+            ("veut-il croire -, dépassé", "veut-il croire –, dépassé"),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(normalise_typography(text), expected)
+
+    def test_leaves_hyphens_and_ranges(self) -> None:
+        """Leave compound words, negative numbers and ranges alone."""
+        text = "A well-known fall of -5 degrees in 2017–2021."
+        self.assertEqual(normalise_typography(text), text)
 
 
 # SENTENCES ----------------------------------------------------------------------------------------
@@ -330,6 +374,13 @@ class TestSentenceViews(unittest.TestCase):
             ],
         )
 
+    def test_sentence_table(self) -> None:
+        """Give one row per sentence with the number of sentences of its text, without n_words."""
+        sentences = sentence_table(self.corpus.assign(n_words=[3, 4]))
+        self.assertNotIn("n_words", sentences.columns)
+        self.assertEqual(sentences["position"].tolist(), [1, 2, 3, 1])
+        self.assertEqual(sentences["n_sentences"].tolist(), [3, 3, 3, 1])
+
 
 # HUMAN TEXTS --------------------------------------------------------------------------------------
 
@@ -463,6 +514,157 @@ class TestTrimLines(unittest.TestCase):
         self.assertNotIn("At least 80", trimmed)
         self.assertNotIn("Henry Cooper", trimmed)
         self.assertEqual(len(trimmed.split()), 160)
+
+
+# FEATURES -----------------------------------------------------------------------------------------
+
+
+def _annotated(lengths: list[int], lemmas: list[list[str]] | None = None) -> pd.DataFrame:
+    """Return the annotated sentences of one English human text, without spaCy.
+
+    Sentence i has lengths[i] words, i commas and one quote; the other counts are 0.
+    """
+    n = len(lengths)
+    counts = dict.fromkeys(COUNT_COLUMNS, [0] * n)
+    return pd.DataFrame(
+        {
+            "text_id": "en_sport_001",
+            "source": "human",
+            "label": 0,
+            "language": "en",
+            "theme": "sport",
+            "position": range(1, n + 1),
+            "n_sentences": n,
+            **counts,
+            "n_words": lengths,
+            "n_letters": [5 * length for length in lengths],
+            "n_syllables": [2 * length for length in lengths],
+            "n_commas": list(range(n)),
+            "n_quotes": [1] * n,
+            "lemmas": lemmas if lemmas is not None else [["a"] * length for length in lengths],
+        }
+    )
+
+
+class TestPrefixCounts(unittest.TestCase):
+    """The counts of the first k sentences are summed, and the whole text is added."""
+
+    def test_views(self) -> None:
+        """Give k = 1, ..., max_k, skip k beyond the text, and add the whole text."""
+        prefixes = prefix_counts(_annotated([10, 20, 30]), max_k=2)
+        self.assertEqual(
+            list(zip(prefixes["k"], prefixes["full"], prefixes["n_words"], strict=True)),
+            [(1, False, 10), (2, False, 30), (3, True, 60)],
+        )
+        self.assertEqual(prefixes["n_words_squared"].tolist(), [100, 500, 1400])
+
+    def test_short_text_is_both_prefix_and_full(self) -> None:
+        """Keep a text shorter than max_k as its last prefix and as the whole text."""
+        prefixes = prefix_counts(_annotated([10, 20]), max_k=5)
+        self.assertEqual(prefixes["k"].tolist(), [1, 2, 2])
+        self.assertEqual(prefixes["full"].tolist(), [False, False, True])
+
+    def test_sentences_are_summed_in_order(self) -> None:
+        """Sum the sentences in the order of their position, whatever the row order."""
+        annotated = _annotated([10, 20, 30]).iloc[::-1]
+        prefixes = prefix_counts(annotated, max_k=1)
+        self.assertEqual(prefixes["n_words"].tolist(), [10, 60])
+
+
+class TestRates(unittest.TestCase):
+    """The summed counts become rates and means that do not depend on the length."""
+
+    def test_sentence_length(self) -> None:
+        """Give the mean and the sample standard deviation of the sentence lengths."""
+        features = rates(prefix_counts(_annotated([10, 20, 30]), max_k=3))
+        full = features.loc[features["full"]].iloc[0]
+        self.assertAlmostEqual(full["mean_sentence_length"], 20.0)
+        self.assertAlmostEqual(full["sd_sentence_length"], statistics.stdev([10, 20, 30]))
+        first = features.iloc[0]
+        self.assertEqual(first["sd_sentence_length"], 0.0)
+
+    def test_rates(self) -> None:
+        """Divide by the number of words or of sentences, as the feature requires."""
+        full = rates(prefix_counts(_annotated([10, 20, 30]), max_k=3)).iloc[-1]
+        self.assertAlmostEqual(full["mean_word_length"], 5.0)
+        self.assertAlmostEqual(full["commas_per_sentence"], 1.0)
+        self.assertAlmostEqual(full["quote_rate"], 100 * 3 / 60)
+        self.assertAlmostEqual(full["flesch_reading_ease"], 206.835 - 1.015 * 20 - 84.6 * 2)
+
+
+class TestVocabularyFeatures(unittest.TestCase):
+    """hapax_share and mattr are computed on the lemmas of each prefix."""
+
+    def test_hapax_share(self) -> None:
+        """Count the distinct lemmas seen once, among the distinct lemmas of the prefix."""
+        rows = vocabulary_features([["a", "b"], ["a", "c"]], max_k=2)
+        self.assertEqual([row["k"] for row in rows], [1, 2])
+        self.assertEqual(rows[0]["hapax_share"], 1.0)
+        self.assertAlmostEqual(rows[1]["hapax_share"], 2 / 3)
+
+    def test_mattr_matches_a_direct_computation(self) -> None:
+        """Average the type-token ratio over every window inside the prefix."""
+        lemmas = [["a", "b", "a"], ["c", "a", "d"], ["b", "b", "e"]]
+        flat = [lemma for sentence in lemmas for lemma in sentence]
+        rows = vocabulary_features(lemmas, max_k=3, window=4)
+        for row, n in zip(rows, [3, 6, 9], strict=True):
+            windows = [flat[i : i + 4] for i in range(n - 3)]
+            expected = (
+                sum(len(set(w)) / 4 for w in windows) / len(windows)
+                if windows
+                else len(set(flat[:n])) / n
+            )
+            with self.subTest(k=row["k"]):
+                self.assertAlmostEqual(row["mattr"], expected)
+
+    def test_skips_middle_prefixes_but_keeps_the_full_text(self) -> None:
+        """Give k up to max_k, then the whole text only."""
+        rows = vocabulary_features([["a"], ["b"], ["c"], ["d"]], max_k=2)
+        self.assertEqual([row["k"] for row in rows], [1, 2, 4])
+
+    def test_compute_features_has_every_feature(self) -> None:
+        """Give one column per feature of FEATURES and no missing value."""
+        features = compute_features(_annotated([10, 20, 30]), max_k=2)
+        self.assertEqual(list(features.columns[-len(FEATURES) :]), list(FEATURES))
+        self.assertEqual(len(features), 3)
+        self.assertFalse(features[list(FEATURES)].isna().any().any())
+
+
+def _has_spacy_models() -> bool:
+    """Return True when spaCy and its two models are installed."""
+    try:
+        import spacy
+
+        return all(spacy.util.is_package(model) for model in ["en_core_web_sm", "fr_core_news_sm"])
+    except ImportError:
+        return False
+
+
+@unittest.skipUnless(_has_spacy_models(), "spaCy or its models are not installed")
+class TestSentenceCounts(unittest.TestCase):
+    """The counts of one sentence, with the spaCy models of the project."""
+
+    def counts(self, text: str, language: str) -> dict:
+        """Return the counts of one normalised sentence."""
+        return annotate(
+            pd.DataFrame({"language": [language], "text": [normalise_typography(text)]})
+        ).iloc[0]
+
+    def test_english(self) -> None:
+        """Count contractions but not the possessive, and the first person."""
+        counts = self.counts("I don't think it's the firm's call – we'll see.", "en")
+        self.assertEqual(counts["n_contractions"], 3)
+        self.assertEqual(counts["n_first_person"], 2)
+        self.assertEqual(counts["n_dashes"], 1)
+        self.assertEqual(counts["n_negations"], 1)
+
+    def test_french(self) -> None:
+        """Split elisions, count one negation and no contraction."""
+        counts = self.counts("L'entretien n'a pas duré, a dit M. Bayrou.", "fr")
+        self.assertIn("le", counts["lemmas"])
+        self.assertEqual(counts["n_contractions"], 0)
+        self.assertEqual(counts["n_negations"], 1)
+        self.assertEqual(counts["n_commas"], 1)
 
 
 if __name__ == "__main__":
