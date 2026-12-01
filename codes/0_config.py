@@ -165,6 +165,65 @@ MAX_OUTPUT_TOKENS = 16384
 
 # FEATURES -----------------------------------------------------------------------------------------
 
+FEATURES_ALL = [
+ 'mean_sentence_length',
+ 'sd_sentence_length',
+ 'mean_word_length',
+ 'share_long_words',
+ 'mattr',
+ 'hapax_share',
+ 'function_word_share',
+ 'llm_marker_rate',
+ 'commas_per_sentence',
+ 'dash_rate',
+ 'colon_semicolon_rate',
+ 'parenthesis_rate',
+ 'quote_rate',
+ 'first_person_rate',
+ 'digit_rate',
+ 'capitalised_rate',
+ 'contraction_rate',
+ 'flesch_reading_ease',
+ 'connector_rate',
+ 'adverb_rate',
+ 'negation_rate',
+]
+
+FEATURES_LIST = {
+    "A": [
+        'mean_sentence_length',
+        'sd_sentence_length',
+        'mean_word_length',
+        'share_long_words',
+    ],
+    "B": [
+        'mattr',
+        'hapax_share',
+        'function_word_share',
+        'llm_marker_rate',
+    ],
+    "C": [
+        'commas_per_sentence',
+        #  'dash_rate',
+        'colon_semicolon_rate',
+        'parenthesis_rate',
+        'quote_rate',
+        #  'question_exclamation_share',
+    ],
+    "D": [
+        'first_person_rate',
+        'digit_rate',
+        'capitalised_rate',
+        'contraction_rate',
+        'flesch_reading_ease',
+        'connector_rate',
+    ],
+    "E": [
+ 'adverb_rate',
+ 'negation_rate',
+    ],
+}
+
 # spaCy model of each language, used by 3_create_features.py to tag the sentences. They are
 # declared in pyproject.toml, so that `uv sync` installs them.
 SPACY_MODELS = {"en": "en_core_web_sm", "fr": "fr_core_news_sm"}
