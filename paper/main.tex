@@ -1,4 +1,4 @@
-\documentclass[11pt,a4paper,twocolumn]{article}
+\documentclass[12pt,a4paper,twocolumn]{article}
 \input{paper/_template.tex}
 
 % \setlength{\labelwidth}{1pt}
@@ -81,12 +81,12 @@ Model & Developer & Infrastructure \\
 \end{minipage}
 \end{table}
 
-\paragraph{Prompt.} Each model receives the instruction to act as a journalist and to write the beginning of a news article, with the title, topic, and publication date of the corresponding human article. The prompt asks for an article written ``as it would have been published that day'', which avoids anachronisms such as a pandemic in 2017. It also asks for quotes, figures, dates and places, as in real news, and for plain paragraphs. LLMs tend to end with a concluding sentence, which would reveal them. The prompt therefore asks for 150 words more than the human paragraph, and each answer is cut at the end of the sentence that brings it closest to the human length. Appendix~\ref{app:prompt} gives the full English prompt, and Appendix~\ref{app:examples} shows a human paragraph and its AI counterparts that we find among the hardest to tell apart.
+\paragraph{Prompt.} Each model receives the instruction to act as a journalist and to write the beginning of a news article, with the title, topic, and publication date of the corresponding human article. The prompt asks for an article written ``as it would have been published that day'', which avoids anachronisms such as a pandemic in 2017. It also asks for quotes, figures, dates and places, as in real news, and for plain paragraphs.\footnote{LLMs often end with a concluding sentence. The prompt therefore asks for 150 words more than the human paragraph, and the answer is cut at the end of the sentence that makes it closest to the required length. } Appendix~\ref{app:prompt} gives the full prompt, and Appendix~\ref{app:examples} displays a human paragraph and its AI counterparts that is among the hardest to distinguish.
 
-A human text and its AI counterparts are always kept together, either in the training sample or in the test sample (Section~\ref{sec:methods}).
+A human text and its counterparts are always kept together, either in the training sample or in the test sample (Section~\ref{sec:methods}).
 
 \paragraph{Features.}
-We derive nineteen features from the corpus, along four dimensions:
+We build nineteen features from the corpus, along four dimensions:
 \begin{itemize}
   \item Length and rhythm (mean number of words per sentence, standard deviation of sentence length, mean number of letters per word, and share of words with 7 letters or more)
   \item Vocabulary (type-token ratio of the lemmas averaged over 50-lemma windows, share of hapaxes, i.e. distinct lemmas that appear exactly once, share of grammatical words, adverbs per 100 words, negations excluded, and negations per 100 words)
@@ -147,7 +147,7 @@ Based on our nineteen features and on the language of the text, we fit four diff
 
 \todo C'est un perceptron avec deux couches cachées de 64 et 32 neurones et une activation ReLU. Il surapprend : son exactitude est de 100\,\% à l'entraînement et de 93\,\% au test.
 
-\todo Pour tous les modèles : les hyperparamètres sont fixés à la main pour l'instant. À compléter si nous faisons la validation croisée.
+\todo Pour tous les modèles : les hyperparamètres sont fixés à la main pour l'instant. À compléter si on fait la validation croisée.
 
 \section{Results}
 \label{sec:results}
@@ -167,7 +167,7 @@ Based on our nineteen features and on the language of the text, we fit four diff
 \end{minipage}
 \end{table}
 
-\todo La table~\ref{tab:results} compare les quatre modèles. XGBoost et la forêt aléatoire sont presque à égalité en AUC (0,975 et 0,973). Le logit (0,962) reste proche, avec un modèle bien plus simple.
+\todo La table~\ref{tab:results} compare les quatre modèles. XGBoost et la forêt aléatoire sont presque à égalité en AUC (0,975 et 0,973). Le logit (0,962) est proche, avec un modèle plus simple.
 
 \todo À 5\,\% de fausses accusations, XGBoost détecte 90\,\% des textes d'IA, et le logit 79\,\%.
 
