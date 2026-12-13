@@ -59,11 +59,11 @@
 We build a corpus of 2,004 human-written news paragraphs (150-300 words), half
 in English (BBC News, 2017-2021) and half in French (Le Monde, 2012-2018),
 spread across six topics: economy, politics, health, science, culture and
-sport. Eight LLMs write a counterpart of each paragraph from its title, theme
-and length only. We then compare four classifiers seen during the lecture on the
-AI vs. human-generated classification task. The analyses cover the size of the training set, the
-number of sentences given to the classifier, the theme, the language, and
-models unseen in training.
+sport. Six LLMs write a counterpart of each paragraph from its title, theme,
+publication date and length only. We then compare four classifiers on the AI vs.
+human-generated classification task: a penalised logistic regression, a random
+forest, XGBoost and a multilayer perceptron. The analyses cover the number of
+sentences given to the classifier, the language, and LLMs unseen in training.
 
 ### Models
 
@@ -73,10 +73,10 @@ models unseen in training.
 | `qwen3.6-35b` | Qwen 3.6 35B-A3B | SSP Cloud | free |
 | `qwen3.8-27b` | Qwen 3.8 27B | SSP Cloud | free |
 | `gemma4-31b` | Gemma 4 31B | Gemini API, free tier | free |
-| `ministral3-14b` | Ministral 3 14B Reasoning (GGUF Q4_K_M) | PSE server, L4 | free |
-| `llama3.1-8b` | Llama 3.1 8B Instruct (GGUF Q4_K_M) | PSE server, L4 | free |
-| `gpt-6-luna` | gpt-6-luna | OpenAI API | paid, later |
-| `claude-haiku-5.5` | Claude Haiku 5.5 | Anthropic API | paid, later |
+| `gpt-6-luna` | gpt-6-luna | OpenAI API | paid |
+| `claude-haiku-5.5` | Claude Haiku 5.5 | Anthropic API | paid |
+
+Each model wrote 2,004 texts, except Claude Haiku 5.5, which refused 29 prompts (1,975 texts).
 
 Every generator may reason before writing. Only the final text is kept
 (`normalise` in `codes/functions.py`), and the raw output is logged in
@@ -95,6 +95,9 @@ sentences (`split_sentences`), each sentence is tagged with spaCy (`en_core_web_
 `fr_core_news_sm`), and the counts of the first k sentences are summed and turned into rates
 (`codes/3_create_features.py`). Words are spaCy tokens that contain a letter: "l'économie" and
 "don't" are two words each.
+
+The script computes the 22 variables below. The notebook uses 19 of them as predictors, and
+leaves out `llm_marker_rate`, `contraction_rate` and `connector_rate`.
 
 | # | Variable | Definition |
 |---|---|---|
@@ -156,7 +159,8 @@ uv run python codes/3_create_features.py              # features of the whole co
 `3_create_features.py` caches the spaCy annotation in `data/features/sentences.parquet`: a
 later run only tags the sentences that are new or changed (`--reannotate` tags them all again).
 
-Models are listed in `codes/0_config.py`. The script skips texts already
+Models are listed in `codes/0_config.py`, which also defines two models of the PSE server
+(`ministral3-14b` and `llama3.1-8b`) that are not part of the corpus. The script skips texts already
 generated, so an interrupted run restarts where it stopped. Texts that failed
 are tried again in up to five passes (`--passes`), five minutes apart, and a
 run stops after 50 failed calls in a row (a wrong key or a server that is
