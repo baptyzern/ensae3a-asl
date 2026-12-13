@@ -14,7 +14,7 @@ construit par nos soins : 2 004 articles humains (BBC 2017-2021 et Le Monde
 - [x] Comprendre le dataset et justifier la pertinence d'appliquer du machine learning
 - [x] Éviter les datasets trop simples/classiques (MNIST, Iris, Boston Housing, etc.)
 - [x] Source suggérée : https://archive.ics.uci.edu/ (non retenue : corpus construit)
-- [ ] Notifier l'enseignant via le formulaire : https://forms.gle/nATKLErgiuZsFSm77
+- [x] Notifier l'enseignant via le formulaire : https://forms.gle/nATKLErgiuZsFSm77
 - **Deadline : 30 novembre 2026**
 
 ## 2 bis. Construction du corpus
@@ -89,7 +89,7 @@ construit par nos soins : 2 004 articles humains (BBC 2017-2021 et Le Monde
 
 ## 9. Présentation
 - [ ] Préparer la présentation (10 min + 5 min Q&A)
-- [ ] Choisir un créneau : https://docs.google.com/spreadsheets/d/1JxhwXhTy8V8E5jh3La5964tnL-VZyasMb3sR68JSn7E/edit?usp=sharing
+- [x] Choisir un créneau : https://docs.google.com/spreadsheets/d/1JxhwXhTy8V8E5jh3La5964tnL-VZyasMb3sR68JSn7E/edit?usp=sharing
 - **Deadline choix du créneau : 7 décembre 2026**
 
 ---
