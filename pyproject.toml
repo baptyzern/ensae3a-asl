@@ -23,6 +23,7 @@ dependencies = [
     "fr-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_sm-3.8.0/fr_core_news_sm-3.8.0-py3-none-any.whl",
     "textstat>=0.7.13",
     "tqdm>=4.70.1",
+    "xgboost>=3.4.1",
 ]
 
 [dependency-groups]
