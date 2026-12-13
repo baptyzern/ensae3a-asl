@@ -1,5 +1,13 @@
 \usepackage{etex}
+% Palatino with pdfLaTeX (Overleaf). XeTeX (tectonic) cannot use this package and would lose the
+% bold and the italics: it loads TeX Gyre Pagella, a free version of the same font.
+\ifdefined\XeTeXversion
+\usepackage{fontspec}
+\setmainfont{texgyrepagella}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\else
 \usepackage{palatino}
+\fi
 \usepackage[bottom,hang,flushmargin]{footmisc}
 \usepackage[usenames,dvipsnames]{color}
 \usepackage{xr-hyper}
@@ -38,7 +46,6 @@
 \usepackage{longtable}
 \usepackage{threeparttable}
 \usepackage{pdflscape}
-\usepackage{palatino}
 \usepackage{rotating}
 \usepackage{changepage}
 \usepackage{flafter}

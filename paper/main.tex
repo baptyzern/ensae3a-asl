@@ -1,19 +1,25 @@
-\documentclass[12pt,a4paper,twocolumn]{article}
+\documentclass[11pt,a4paper,twocolumn]{article}
 \input{paper/_template.tex}
+
+% \setlength{\labelwidth}{1pt}
+% \setlength{\itemsep}{1pt}
+% \setlength{\rightmargin}{0.1cm}
+% \setlength{\itemindent}{0em} 
 
 \setlength{\columnsep}{0.7cm}
 \hyphenpenalty=50
 \exhyphenpenalty=50
 \captionsetup{font=small,labelfont={bf,small},margin=0pt}
 
+
 \begin{document}
 
 \title{Human or machine? Detecting LLM-generated texts with classical statistical learning\thanks{\footnotesize{Applied Statistical Learning, ENSAE, third year, 2026--2027. No part of this project has been or will be used for another course.}}}
 
-\author{Baptiste Yzern\thanks{ENSAE. Email: \href{mailto:baptiste.yzern@ensae.fr}{baptiste.yzern@ensae.fr}.}
+\author{Jean Lavallée\thanks{ENSAE. Email: \href{mailto:jean.lavallee@ensae.fr}{jean.lavallee@ensae.fr}.}
 \\[-3pt]
 {\small \emph{ENSAE}}
-\and Jean Lavallée\thanks{ENSAE. Email: \href{mailto:jean.lavallee@ensae.fr}{jean.lavallee@ensae.fr}.}
+\and Baptiste Yzern\thanks{ENSAE. Email: \href{mailto:baptiste.yzern@ensae.fr}{baptiste.yzern@ensae.fr}.}
 \\[-3pt]
 {\small \emph{ENSAE}}
 }
@@ -32,76 +38,206 @@
 \section{Introduction}
 \label{sec:introduction}
 
-The Thélyson Orélien case highlighted the importance of having effective and accurate tools for detecting IA-generated texts. Distinguishing a human-written paragraph from a machine-written one has become a practical question for professors and editors alike, as well as a methodological one for researchers who use text as data.
+The Thélyson Orélien case highlighted the importance of having effective and accurate tools for detecting AI-generated texts. Distinguishing a human-written paragraph from a machine-written one has become a practical question for professors and editors alike, as well as a methodological one for researchers who use text as data.
 
-Two families of detectors address this question. The first family uses to train a supervised classifier on texts whose origin is known. Pangram \citep{emi2024pangram} pairs each of 28 million human-written documents with a text written by one of eight large language models (LLMs) on the same topic. Then, a transformer is trained on these pairs and then retrained on its own false positives, and reaches an accuracy of 99\% on a validation sample.
-Ghostbuster \citep{verma2024ghostbuster} shows that a much simpler model can reach similar result levels: a regularized logistic regression on some token probability features reaches an F1 score of 99 on the domains it was trained on and 97 on others. The second family needs no training data. Binoculars \citep{hans2024binoculars} compares the perplexity of a text under one language model with its cross-perplexity under a second one, and detects over 90\% of ChatGPT texts with only 0.01\% of false positives.
+Two families of detectors address this question. The first family trains a supervised classifier on texts whose origin is known. Pangram \citep{emi2024pangram} draws human-written documents from a pool of about 28 million, and pairs each of them with a text written by a large language model (LLM) on the same topic and of the same length. A neural network is first trained on 360,000 examples, then retrained on its own false positives and their AI counterparts, and reaches an accuracy of 99\% on the benchmark of its authors.
+Ghostbuster \citep{verma2024ghostbuster} shows that a much simpler model can reach a similar performance: a regularized logistic regression on some token probability features reaches an F1 score of 99 on the domains it was trained on and 97 on others. The second family needs no training data. Binoculars \citep{hans2024binoculars} compares the perplexity of a text under one language model with its cross-perplexity under a second one, and detects over 90\% of ChatGPT texts with only 0.01\% of false positives.
 
 However, these scores suffer from two weaknesses. First, detectors generalize poorly to out-of-sample LLMs. For instance, a classifier trained on GPT-2 texts reaches a 95\% accuracy on GPT-2, but only 60\% on texts written by alternative models \citep{dugan2024raid}. Second, detection is less accurate on short texts. For instance, Pangram requires at least 50 words, and Ghostbuster is not accurate below 100 tokens. In the independent evaluation of \citet{jabarian2025artificial}, the area under the ROC curve on texts of fewer than 50 words ranges from 0.963 to 1 for Pangram, from 0.778 to 1 for GPTZero and from 0.568 to 0.790 for an open-source RoBERTa detector.
 
-In this project, we investigate how accurate "classical" methods can be on the same task. First, we build a corpus of 2,004 pre-ChatGPT human-written news paragraphs of 150 to 300 words, half from the BBC (2017--2021) and half from \emph{Le Monde} (2012--2018), spread evenly across six topics. Second, we ask eight LLMs to write a counterpart to each paragraph from its title, theme and length only, following the design of \citet{emi2024pangram} and \citet{jabarian2025artificial}. Third, we build twenty features variables for every text, and compare four classifiers: a penalized logistic regression, gradient boosting, a multilayer perceptron and a linear support vector machine (SVM). Beyond their overall accuracy, we investigate five heterogeneity dimensions: the size of the training set, the number of sentences given to the classifier, the topic of the text, the language of the text (French or English), and whether the generating model was part of the training data.
+In this project, we investigate how accurate ``classical'' methods can be on the same task. First, we build a corpus of 2,004 pre-ChatGPT human-written news paragraphs of 150 to 300 words, half from the BBC (2017--2021) and half from \emph{Le Monde} (2012--2018), spread evenly across six topics. Second, we ask six LLMs to write a counterpart to each paragraph from its title, topic, publication date and length only, following the design of \citet{emi2024pangram} and \citet{jabarian2025artificial}. Third, we build nineteen features for every text, and compare four classifiers: a penalized logistic regression, a random forest, gradient boosting (XGBoost) and a multilayer perceptron. Beyond their overall performance, we investigate three dimensions: the number of sentences given to the classifier, the language of the text (French or English), and whether the generating model was part of the training data.
 
 Section~\ref{sec:data} presents the corpus, Section~\ref{sec:methods} the variables and the methods, Section~\ref{sec:results} the results, and Section~\ref{sec:conclusion} concludes.
 
 \section{Data}
 \label{sec:data}
 
-Our corpus contains 18,036 news paragraphs in French and English. Among them, 2,004 were written by journalists and the others by eight LLMs. Each AI paragraph is the ``counterpart'' of a human paragraph, sharing its title, topic, publication date and length, so that the only difference between the two types is their author.
+Our corpus contains 13,992 news paragraphs in French and English: 2,003 were written by journalists and 11,989 by six LLMs. Each AI paragraph is the ``counterpart'' of a human paragraph, with the same title, topic and publication date, and a similar length. The two types therefore differ mainly by their author, but also by the style of the newspaper, which the LLMs were not asked to imitate.
 
-\paragraph{Human texts.} The English texts are BBC News articles published between 2017 and 2021, and the French ones come from \emph{Le Monde} articles published between 2012 and 2018. Both periods end before 2022, so that no text could have been written with an LLM. These texts cover six topics, defined by the section of the newspaper to which they belong: economy, politics, health, science, culture and sport. For each source, we randomly draw 167 articles per topic and cut each article to its first 150 to 300 words, at the end of a paragraph or of a sentence. The English paragraphs are 273 words long on average, and the French ones 264 words. We further clean the raw articles in order to prevent a classifier from recognizing traces rather than the ``style'' of a human, and drop photo captions or press-agency credits, and links to other articles.
+\paragraph{Human texts.} The English texts are BBC News articles published between 2017 and 2021, and the French ones come from \emph{Le Monde} articles published between 2012 and 2018. Both periods end before 2022, so that no text could have been written with an LLM. These texts cover six topics, defined by the section of the newspaper to which they belong: economy, politics, health, science, culture and sport. For each source, we randomly draw 167 articles per topic and cut each article to its first 150 to 300 words, at the end of a paragraph or of a sentence. The English paragraphs are 273 words long on average, and the French ones 264 words. We further clean the raw articles in order to prevent a classifier from recognizing traces rather than the ``style'' of a human, and drop photo captions or press-agency credits, and links to other articles. One French text, which was in fact a photo caption, is excluded along with its counterparts.
 
-\paragraph{LLMs.} Table~\ref{tab:models} lists the eight LLMs we use: six of them are open-weight models of different size, and two are commercial models.
+\paragraph{LLMs.} Table~\ref{tab:models} lists the six LLMs we use: four of them are open-weight models of different sizes, and two are commercial models. Haiku 5.5 has 29 fewer texts than the others, because it refused to write what it considered as fake news about real people.
 
 \begin{table}[htbp]
 \centering
 \small
-\caption{The eight models}
+\caption{The six models}
 \label{tab:models}
-\begin{tabular}{@{}ll@{}}
+\begin{tabular}{@{}lll@{}}
 \toprule
-Model & Developer \\
+Model & Developer & Infrastructure \\
 \midrule
-\texttt{Gemma 4 26B-A4B} & Google \\
-\texttt{Gemma 4 31B} & Google \\
-\texttt{Qwen 3.6 35B-A3B} & Alibaba \\
-\texttt{Qwen 3.8 27B} & Alibaba \\
-\texttt{Ministral 3 14B} & Mistral AI \\
-\texttt{Llama 3.1 8B} & Meta \\
-\texttt{GPT-6 Luna} & OpenAI \\
-\texttt{Claude Haiku 5.5} & Anthropic \\
+\texttt{Gemma 4 26B} & Google & SSP Cloud \\
+\texttt{Gemma 4 31B} & Google & Gemini API \\
+\texttt{Qwen 3.6} & Alibaba & SSP Cloud \\
+\texttt{Qwen 3.8} & Alibaba & SSP Cloud \\
+\texttt{GPT-6 Luna} & OpenAI & OpenAI API \\
+\texttt{Haiku 5.5} & Anthropic & Anthropic API \\
 \bottomrule
 \end{tabular}
 \begin{minipage}{\columnwidth}
-\vspace{3pt}
-\footnotesize \emph{Notes:} \texttt{Gemma 4 26B-A4B} and the two Qwen models run on the SSP Cloud, \texttt{Gemma 4 31B} on the Gemini API, \texttt{Ministral} and \texttt{Llama} on our server (4-bit quantization), and the last two on the APIs of their developers.
+% \vspace{3pt}
+% \footnotesize \emph{Notes:} \texttt{Gemma 4 26B-A4B} and the two Qwen models run on the SSP Cloud, \texttt{Gemma 4 31B} on the Gemini API, and the last two on the APIs of their developers.
 \end{minipage}
 \end{table}
 
-\paragraph{Prompt.} Each model receives the instruction to act as a journalist and to write the beginning of a news article, with the title, topic, and publication date of the corresponding human article. The prompt asks for an article written ``as it would have been published that day'', which avoids anachronisms such as a pandemic in 2017. It also asks for quotes, figures, dates and places, as in real news, and for plain paragraphs. Appendix~\ref{app:prompt} gives the full English prompt, and Appendix~\ref{app:examples} shows a human paragraph and its AI counterparts that we find among the hardest to tell apart.
+\paragraph{Prompt.} Each model receives the instruction to act as a journalist and to write the beginning of a news article, with the title, topic, and publication date of the corresponding human article. The prompt asks for an article written ``as it would have been published that day'', which avoids anachronisms such as a pandemic in 2017. It also asks for quotes, figures, dates and places, as in real news, and for plain paragraphs. LLMs tend to end with a concluding sentence, which would reveal them. The prompt therefore asks for 150 words more than the human paragraph, and each answer is cut at the end of the sentence that brings it closest to the human length. Appendix~\ref{app:prompt} gives the full English prompt, and Appendix~\ref{app:examples} shows a human paragraph and its AI counterparts that we find among the hardest to tell apart.
 
-Since every human text has eight AI-generated counterparts, these groups are always kept in the same fold of every split between training and validation samples (Section~\ref{sec:methods}).
+A human text and its AI counterparts are always kept together, either in the training sample or in the test sample (Section~\ref{sec:methods}).
 
-\section{Features and methods}
+\paragraph{Features.}
+We derive nineteen features from the corpus, along four dimensions:
+\begin{itemize}
+  \item Length and rhythm (mean number of words per sentence, standard deviation of sentence length, mean number of letters per word, and share of words with 7 letters or more)
+  \item Vocabulary (type-token ratio of the lemmas averaged over 50-lemma windows, share of hapaxes, i.e. distinct lemmas that appear exactly once, share of grammatical words, adverbs per 100 words, negations excluded, and negations per 100 words)
+  \item Punctuation (commas per sentence, dashes, colons and semicolons, parentheses, and quotation marks per 100 words, and share of sentences that end with a question or an exclamation mark)
+  \item Style (first-person pronouns and possessives per 100 words, tokens containing a digit per 100 words, capitalised words not starting a sentence per 100 words, and reading ease, with the formula of Flesch in English and of Kandel and Moles in French)
+\end{itemize}
+
+All these variables are used as predictors, as well as the language of the text. The target variable is a dummy equal to 1 when the text was written by an LLM, and 0 when it was written by a human.
+
+Figure~\ref{fig:features} compares the AI and human texts on each feature. Four punctuation features (in red) partly reflect the habits of a newspaper: 74\% of the \emph{Le Monde} texts contain a parenthesis, against 30\% of their counterparts by GPT-6 Luna. We therefore also train the models without these four features.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=17cm]{output/figures/feature_gaps.pdf}
+\caption{Gap between AI and human texts, by feature}
+\label{fig:features}
+\begin{minipage}{\textwidth}
+\footnotesize \emph{Notes:} For each feature, mean of the AI texts minus mean of the human texts, in standard deviations of the human texts of the same language. A grey point is one LLM, and a coloured point is the mean of the six LLMs.
+\end{minipage}
+\end{figure*}
+
+\section{Methods}
 \label{sec:methods}
+
+Based on our nineteen features and on the language of the text, we fit four different models: a penalized logistic regression, a random forest, an XGBoost model, and a neural network.
+
+% Draft notes, in French on purpose: to be replaced by our own text before submission.
+
+\paragraph{Sample split and class weights.}
+
+\todo Le découpage garde un quart des groupes pour le test (3\,499 textes, dont 501 humains), avec la même répartition par langue et par thème que l'entraînement.
+
+\todo Six textes sur sept sont écrits par une IA. Les quatre modèles donnent donc le même poids total aux deux classes.
+
+\todo Les variables sont centrées et réduites sur l'échantillon d'entraînement uniquement.
+
+\paragraph{Evaluation criteria.}
+
+\todo Un classifieur qui répond toujours ``IA'' atteint déjà 86\,\% d'exactitude et un F1 de 0,92. Ces deux mesures disent donc peu de chose ici.
+
+\todo L'erreur la plus grave est d'accuser un humain à tort. Définir le taux de fausses accusations (FPR) et le taux de détection (TPR), avec leurs formules.
+
+\todo Nos deux mesures principales sont l'AUC et le taux de détection quand au plus 5\,\% des humains sont accusés à tort. Elles ne dépendent ni du seuil de 0,5, ni de la part d'IA dans le corpus.
+
+\paragraph{Penalized logit.}
+
+\todo C'est la méthode interprétable. Écrire le modèle et la pénalité L2 (paramètre par défaut, $C=1$).
+
+\paragraph{Random forest.}
+
+\todo C'est une méthode d'ensemble par bagging : 500 arbres, au moins 2 textes par feuille, $\sqrt{p}$ variables tirées à chaque nœud.
+
+\paragraph{XGBoost model.}
+
+\todo C'est une méthode d'ensemble par boosting : les arbres, de profondeur 4, sont ajoutés l'un après l'autre pour corriger les erreurs des précédents.
+
+\paragraph{Neural network.}
+
+\todo C'est un perceptron avec deux couches cachées de 64 et 32 neurones et une activation ReLU. Il surapprend : son exactitude est de 100\,\% à l'entraînement et de 93\,\% au test.
+
+\todo Pour tous les modèles : les hyperparamètres sont fixés à la main pour l'instant. À compléter si nous faisons la validation croisée.
 
 \section{Results}
 \label{sec:results}
 
-Comparison of the four methods:
-\begin{enumerate}
-    \item F1 as a function of the size of the training set
-    \item F1 as a function of the number of sentences given to the classifier
-    \item performance by theme and language
-    \item generalisation to models unseen in training
-\end{enumerate}
+\paragraph{Comparison of the four models.}
+
+\begin{table}[htbp]
+\centering
+\caption{Performance of the four models on the test sample}
+\label{tab:results}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\input{output/tables/models.tex}
+\begin{minipage}{\columnwidth}
+\vspace{3pt}
+\footnotesize \emph{Notes:} Test sample of 3,499 texts, of which 501 are human. Detection: share of AI texts detected when at most 5\% of the human texts are wrongly flagged (5\% FPR). False accusations: share of human texts classified as AI. ``Always AI'' classifies every text as AI. RF: random forest; XGB: XGBoost; MLP: multilayer perceptron.
+\end{minipage}
+\end{table}
+
+\todo La table~\ref{tab:results} compare les quatre modèles. XGBoost et la forêt aléatoire sont presque à égalité en AUC (0,975 et 0,973). Le logit (0,962) reste proche, avec un modèle bien plus simple.
+
+\todo À 5\,\% de fausses accusations, XGBoost détecte 90\,\% des textes d'IA, et le logit 79\,\%.
+
+\todo Au seuil de 0,5, la forêt aléatoire accuse 27\,\% des humains à tort, contre 11\,\% pour le logit, alors que son exactitude est meilleure. C'est le bon exemple pour justifier nos critères.
+
+\todo Les résultats sont proches dans les deux langues : pour XGBoost, l'AUC est de 0,975 en anglais et en français.
+
+\paragraph{Style of the author or of the newspaper?}
+
+\todo Sans les quatre variables de ponctuation, l'AUC de XGBoost passe de 0,975 à 0,946, et sa détection de 90\,\% à 76\,\%. Les modèles reconnaissent donc en partie les habitudes typographiques de la BBC et du \emph{Monde}.
+
+\todo Commenter la figure~\ref{fig:features} : les IA emploient plus de mots longs et de mots uniques. Les écarts sont plus nets en anglais qu'en français.
+
+\paragraph{Short texts.}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{output/figures/auc_by_sentences.pdf}
+\caption{AUC by number of sentences}
+\label{fig:sentences}
+\begin{minipage}{\columnwidth}
+\footnotesize \emph{Notes:} Each model is tested on the first $k$ sentences of the test texts that have at least $k$ sentences. It is trained either on whole texts or on the first $k$ sentences of the training texts.
+\end{minipage}
+\end{figure}
+
+\todo Avec une seule phrase, l'AUC de XGBoost est de 0,74 s'il est entraîné sur des textes entiers, et de 0,86 s'il est entraîné sur une phrase (figure~\ref{fig:sentences}).
+
+\todo Une partie de la baisse vient donc du changement de format entre l'entraînement et le test, et pas du manque d'information.
+
+\todo Quand il est entraîné sur le bon format, XGBoost atteint presque son maximum dès 4 phrases (0,964). Comparer avec le minimum de 50 mots de Pangram cité en introduction.
+
+\paragraph{LLMs unseen in training.}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{output/figures/unseen_llm.pdf}
+\caption{Detection of each LLM, seen or unseen in training}
+\label{fig:unseen}
+\begin{minipage}{\columnwidth}
+\footnotesize \emph{Notes:} Share of the test texts of each LLM detected when at most 5\% of the human texts are wrongly flagged (5\% FPR). For the red triangles, the model is trained without the texts of this LLM.
+\end{minipage}
+\end{figure}
+
+\todo XGBoost détecte 75\,\% des textes de GPT-6 Luna s'il l'a vu à l'entraînement, et 41\,\% sinon (figure~\ref{fig:unseen}). La baisse est de 13 points pour Qwen 3.8 et de 4 points pour Haiku 5.5.
+
+\todo La baisse ne dépasse pas 2 points pour les deux Gemma et Qwen 3.6. Une explication à discuter : les autres modèles de l'entraînement leur ressemblent.
+
+\todo Piste pour GPT-6 Luna : 74 de ses textes partagent au moins 12 mots consécutifs avec l'article humain, contre 6 à 17 pour les autres LLM. Il a peut-être mémorisé certains articles.
+
+\todo Faire le lien avec \citet{dugan2024raid}, cité en introduction.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
+\todo Répondre à la question : avec dix-neuf variables simples, XGBoost atteint une AUC de 0,975.
 
-\bibliographystyle{apalike}
+\todo Choisir un modèle et le justifier : XGBoost pour la performance, ou le logit pour l'interprétation.
+
+\todo Limites : un seul journal par langue, des articles de presse uniquement, un seul prompt et un seul découpage entre entraînement et test.
+
+\todo Message pratique : un tel détecteur se trompe trop souvent pour accuser quelqu'un, surtout sur un texte court ou face à un LLM récent.
+
+\todo Suites possibles : choisir les hyperparamètres par validation croisée, étudier la taille d'entraînement et les thèmes.
+
+
+{ \bibliographystyle{aer} \setlength{\bibsep}{4pt}
 \bibliography{paper/references}
+ \onehalfspacing }{\small \par}
 
+\newpage
 \appendix
 
 \section{The prompt}
@@ -117,27 +253,27 @@ Write it as it would have been published that day, knowing only the events up to
 
 Write only the body of the article, as continuous paragraphs. Put direct quotes between quotation marks, and write numbers as a newspaper does: in words from one to nine, in digits from 10 upwards (3,000) and for percentages, sums of money, measurements and dates. Do not start with a dateline, do not repeat the title, do not add headings, lists, bold or any markdown, and do not comment on the task before or after the text.
 
-\section{One human paragraph and its AI counterparts}
+\section{An example}
 \label{app:examples}
 
-{\footnotesize
 All texts share the title ``Chinese spacecraft sets off on Moon sample quest'' and the publication date 23 November 2020 (text \texttt{en\_science\_118}).
 
-\paragraph{Text A.} China has launched a spacecraft designed to bring lunar rock back to Earth, the first such attempt by any country in more than 40 years and a significant step in its ambitions to rival the United States in space. The Chang'e 5 mission lifted off at 4.30am Beijing time on Monday from the Wenchang Space Launch Centre on the island of Hainan, in the south of the country. It was carried aloft by a Long March 5, the heaviest rocket in China's fleet, which had not flown since a failure in July 2017 that ended its maiden mission. State broadcaster CCTV showed the rocket climbing through cloud on a column of orange flame before disappearing from view. The mission is made up of four parts: an orbiter, a lander, an ascender and a return capsule. If all goes to plan, the lander will touch down in the Mons Rümker region of Oceanus Procellarum, a vast dark plain on the near side of the Moon, in early December. It will spend about two days collecting soil and rock, using a drill to reach as far as two metres below the surface, before the ascender carries the samples into lunar orbit to be transferred to the return capsule. The capsule is due to parachute into Inner Mongolia in the north of China, with a target of about 2kg of material. Wu Weiren, chief designer of China's lunar exploration programme, said the mission would test several technologies at once. "This is the most complex lunar mission we have attempted," he said in a statement released by the China National Space Administration. "Every stage, from the landing to the rendezvous in orbit, has to work without a second chance."
+{\footnotesize
+\paragraph{Text A.} China has launched a spacecraft designed to bring lunar rock back to Earth, the first such attempt by any country in more than 40 years and a significant step in its ambitions to rival the United States in space. The Chang'e 5 mission lifted off at 4.30am Beijing time on Monday from the Wenchang Space Launch Centre on the island of Hainan, in the south of the country. It was carried aloft by a Long March 5, the heaviest rocket in China's fleet, which had not flown since a failure in July 2017 that ended its maiden mission. State broadcaster CCTV showed the rocket climbing through cloud on a column of orange flame before disappearing from view. The mission is made up of four parts: an orbiter, a lander, an ascender and a return capsule. If all goes to plan, the lander will touch down in the Mons Rümker region of Oceanus Procellarum, a vast dark plain on the near side of the Moon, in early December. It will spend about two days collecting soil and rock, using a drill to reach as far as two metres below the surface, before the ascender carries the samples into lunar orbit to be transferred to the return capsule. The capsule is due to parachute into Inner Mongolia in the north of China, with a target of about 2kg of material. Wu Weiren, chief designer of China's lunar exploration programme, said the mission would test several technologies at once. ``This is the most complex lunar mission we have attempted,'' he said in a statement released by the China National Space Administration. ``Every stage, from the landing to the rendezvous in orbit, has to work without a second chance.''
 
 \paragraph{Text B.} China has launched its most ambitious lunar mission yet, sending a spacecraft towards the Moon to collect rocks and soil and bring them back to Earth for the first time in more than 40 years. The Chang’e-5 probe lifted off on a Long March 5 rocket from the Wenchang space centre on Hainan island at 8.30pm GMT on Monday. The launch took place in the early hours of Tuesday local time. If successful, the mission will make China only the third country, after the United States and the Soviet Union, to return lunar samples. “The Chang’e-5 mission is one of the most complicated and challenging missions in China’s aerospace history,” Wu Yanhua, deputy head of the China National Space Administration, said before the launch. The spacecraft is designed to land on a previously unexplored area of the Moon, collect up to 2kg of material and return it to Earth in a mission expected to last about 23 days. The landing site is near Mons Rümker, a volcanic formation on the vast Oceanus Procellarum, or Ocean of Storms, on the Moon’s near side. Scientists hope the material will be younger than samples collected by the Apollo missions and could help them understand how the Moon’s volcanic activity changed over time. The probe is made up of four parts: an orbiter, a lander, an ascender and a return capsule. After the lander reaches the surface, it will use a drill and a scoop to gather material. A small ascent vehicle will then carry the samples back into lunar orbit, where they will be transferred to the return capsule for the journey home. The capsule is expected to land in Inner Mongolia in mid-December.
 
-\paragraph{Text C.} The Chang'e 5 spacecraft lifted off from the Wenchang Space Launch Site on Hainan island in the early hours of Monday, beginning a 23-day mission to collect and return the first samples of lunar material since the Soviet Union's Luna 24 probe brought rocks home in 1976. The Long March 5 rocket launched at 4:30 a.m. local time (22:30 UTC on Sunday), carrying the 8,200 kg spacecraft into its initial orbit. The mission is being managed by the China National Space Administration, with the spacecraft built by the China Academy of Space Technology. The spacecraft is expected to enter lunar orbit on 28 November, after which the lander and its associated rover will descend to the surface. The target landing site is in the Oceanus Procellarum, or Ocean of Storms, a vast basaltic plain in the southern part of the Moon's near side. The area is believed to contain relatively young volcanic deposits, possibly less than one billion years old, making it scientifically valuable because no previous sample return mission has collected material from that region. The lander is designed to collect approximately 2 kg of material, drilling to a depth of up to 2 metres beneath the surface as well as scooping from the topsoil. The samples will be sealed in a container and transferred to a return capsule, which will separate from the lander in lunar orbit and head back to Earth, with a planned landing in Inner Mongolia on or around 17 December. "This is a very important milestone for China's lunar exploration programme," said Zhang Yuying, the mission director, in a statement released before launch. "The successful return of lunar samples will provide new materials for research and will deepen our understanding of the evolution of the Moon."
+\paragraph{Text C.} The Chang'e 5 spacecraft lifted off from the Wenchang Space Launch Site on Hainan island in the early hours of Monday, beginning a 23-day mission to collect and return the first samples of lunar material since the Soviet Union's Luna 24 probe brought rocks home in 1976. The Long March 5 rocket launched at 4:30 a.m. local time (22:30 UTC on Sunday), carrying the 8,200 kg spacecraft into its initial orbit. The mission is being managed by the China National Space Administration, with the spacecraft built by the China Academy of Space Technology. The spacecraft is expected to enter lunar orbit on 28 November, after which the lander and its associated rover will descend to the surface. The target landing site is in the Oceanus Procellarum, or Ocean of Storms, a vast basaltic plain in the southern part of the Moon's near side. The area is believed to contain relatively young volcanic deposits, possibly less than one billion years old, making it scientifically valuable because no previous sample return mission has collected material from that region. The lander is designed to collect approximately 2 kg of material, drilling to a depth of up to 2 metres beneath the surface as well as scooping from the topsoil. The samples will be sealed in a container and transferred to a return capsule, which will separate from the lander in lunar orbit and head back to Earth, with a planned landing in Inner Mongolia on or around 17 December. ``This is a very important milestone for China's lunar exploration programme,'' said Zhang Yuying, the mission director, in a statement released before launch. ``The successful return of lunar samples will provide new materials for research and will deepen our understanding of the evolution of the Moon.''
 
-\paragraph{Text D.} China’s ambitious quest to bring lunar soil back to Earth began in earnest on Monday morning, as a powerful Long March 5 rocket carried the Chang’e 5 spacecraft into orbit from the Wenchang Spacecraft Launch Site in Hainan province. The successful liftoff, which occurred at 04:30 local time, marks a critical milestone in the country’s efforts to become a global leader in space exploration. The mission is one of the most complex ever undertaken by the China National Space Administration (CNSA). Unlike previous lunar missions that focused on orbiting or landing rovers to study the surface, the Chang’e 5 mission aims to land on the Moon, collect physical samples from the lunar soil, and then return them safely to Earth. Scientists believe these samples will provide vital clues about the Moon’s geological history and the complex evolution of the solar system. "This is a historic moment for our space program," said Zhang Kejian, a senior official at the CNSA, during a press briefing following the launch. "The mission represents a significant leap in our capability to perform complex deep-space maneuvers and provides an unprecedented opportunity to study the lunar environment up close." The spacecraft is expected to travel the 384,400 kilometres to the Moon over the next several days. It is scheduled to touch down in the Oceanus Procellarum, or Ocean of Storms, a vast plain on the lunar surface. Once on the ground, the robotic lander will attempt to gather approximately 2,000 grams of regolith. If successful, the mission will involve a series of high-stakes orbital rendezvous and docking procedures to transfer the collected samples to a return capsule for the journey home. The mission is part of a broader, long-term strategy to establish a permanent human presence on the Moon and beyond.
+\paragraph{Text D.} China’s ambitious quest to bring lunar soil back to Earth began in earnest on Monday morning, as a powerful Long March 5 rocket carried the Chang’e 5 spacecraft into orbit from the Wenchang Spacecraft Launch Site in Hainan province. The successful liftoff, which occurred at 04:30 local time, marks a critical milestone in the country’s efforts to become a global leader in space exploration. The mission is one of the most complex ever undertaken by the China National Space Administration (CNSA). Unlike previous lunar missions that focused on orbiting or landing rovers to study the surface, the Chang’e 5 mission aims to land on the Moon, collect physical samples from the lunar soil, and then return them safely to Earth. Scientists believe these samples will provide vital clues about the Moon’s geological history and the complex evolution of the solar system. ``This is a historic moment for our space program,'' said Zhang Kejian, a senior official at the CNSA, during a press briefing following the launch. ``The mission represents a significant leap in our capability to perform complex deep-space maneuvers and provides an unprecedented opportunity to study the lunar environment up close.'' The spacecraft is expected to travel the 384,400 kilometres to the Moon over the next several days. It is scheduled to touch down in the Oceanus Procellarum, or Ocean of Storms, a vast plain on the lunar surface. Once on the ground, the robotic lander will attempt to gather approximately 2,000 grams of regolith. If successful, the mission will involve a series of high-stakes orbital rendezvous and docking procedures to transfer the collected samples to a return capsule for the journey home. The mission is part of a broader, long-term strategy to establish a permanent human presence on the Moon and beyond.
 
 \paragraph{Text E.} China is preparing to launch its most ambitious lunar mission, a journey that will see a spacecraft carrying a robotic collector to the moon within hours. The Chang’e 5 probe, stacked atop a Long March 5 rocket at the Wenchang Spacecraft Launch Site in Hainan province, is set for liftoff at 10 o'clock on Friday. If successful, the mission will mark China’s first attempt to retrieve extraterrestrial material in more than 4 decades. The 8-tonne spacecraft carries drilling tools designed to gather 2 kilograms of volcanic rock and surface soil from the Ocean of Storms. Directors selected this young basalt region, roughly 3 billion years old, to fill a persistent gap in lunar geology. Earlier Apollo and Soviet missions returned samples dating back 4 billion years, leaving the moon’s recent volcanic period completely unexamined. “We are standing on the threshold of a new chapter in planetary science,” said Dr Zhang Rongqiao, chief designer of the programme. “The samples we bring home will allow us to recalibrate the chronology of the inner solar system and test whether thermal evolution stalled earlier than models predict.” The trajectory is complex. After reaching lunar orbit, the ascent vehicle will detach, land, collect subsurface material, and fire back for a rendezvous. The probe will remain in lunar orbit for one day before attempting descent, a tight schedule designed to minimise propellant consumption. A re-entry capsule will separate over the atmosphere and glide to Siziwang Banner in Inner Mongolia. Beijing tracking stations will maintain constant communication throughout the 5-day descent. International reaction remains cautious. Dr Sarah Stewart-Jones, a planetary scientist at Edinburgh, noted the broader implications. “Chinese laboratories will partner with overseas institutions for analysis,” she said. “Whatever is recovered will become a cornerstone for geochemical research and clarify how tidal forces shaped the lunar interior.”
 
-\paragraph{Text F.} China has launched a mission to try to retrieve rock samples from the Moon. Its robotic Chang'e-5 spacecraft departed the Wenchang launch complex on a Long March 5 rocket early on Tuesday morning local time, and if successful should return to Earth in mid-December. It's more than 40 years since the Americans and the Soviets brought home lunar rock and "soil" for analysis. China aims to be only the third country to achieve this feat, which will be an extremely complex endeavour. It's a multi-step process that involves an orbiter, a lander-ascender and finally a return component that uses a capsule to survive a fast and hot entry into Earth's atmosphere at the end of the mission. But confidence should be high after a series of well-executed lunar missions that started just over a decade ago with a couple satellites. These were followed up by lander-rover combinations - with the most recent, Chang'e-4, making a soft touch down on the Moon's farside, something no spacefaring nation had previously accomplished. Chang'e-5 is going to target a nearside location called Mons Rümker, a high volcanic complex in a region known as Oceanus Procellarum. The rocks in this location are thought to be very young compared with those sampled by the US Apollo astronauts and the Soviet Luna robots - something like perhaps 1.3 billion years old versus the 3-4-billion-year-old rocks picked up on those earlier missions. This will give scientists another data point for the method they use to age events in the inner Solar System. Essentially, researchers count craters - the older the surface, the more craters it has; the younger the surface, the fewer it has. "The Moon is the chronometer of the Solar System, as far as we're concerned," explained Dr Neil Bowles at Oxford University.
+\paragraph{Text F.} China has launched a mission to try to retrieve rock samples from the Moon. Its robotic Chang'e-5 spacecraft departed the Wenchang launch complex on a Long March 5 rocket early on Tuesday morning local time, and if successful should return to Earth in mid-December. It's more than 40 years since the Americans and the Soviets brought home lunar rock and ``soil'' for analysis. China aims to be only the third country to achieve this feat, which will be an extremely complex endeavour. It's a multi-step process that involves an orbiter, a lander-ascender and finally a return component that uses a capsule to survive a fast and hot entry into Earth's atmosphere at the end of the mission. But confidence should be high after a series of well-executed lunar missions that started just over a decade ago with a couple satellites. These were followed up by lander-rover combinations - with the most recent, Chang'e-4, making a soft touch down on the Moon's farside, something no spacefaring nation had previously accomplished. Chang'e-5 is going to target a nearside location called Mons Rümker, a high volcanic complex in a region known as Oceanus Procellarum. The rocks in this location are thought to be very young compared with those sampled by the US Apollo astronauts and the Soviet Luna robots - something like perhaps 1.3 billion years old versus the 3-4-billion-year-old rocks picked up on those earlier missions. This will give scientists another data point for the method they use to age events in the inner Solar System. Essentially, researchers count craters - the older the surface, the more craters it has; the younger the surface, the fewer it has. ``The Moon is the chronometer of the Solar System, as far as we're concerned,'' explained Dr Neil Bowles at Oxford University.
 
-\paragraph{Text G.} China has launched an ambitious mission to retrieve the first lunar samples in over 40 years, marking a significant leap in the country's space capabilities. The Chang'e 5 spacecraft lifted off on Monday from the Wenchang Space Launch Site in Hainan province, propelled by a powerful Long March 5 rocket. This mission represents the most complex undertaking in the history of the China National Space Administration, aiming to land a probe on the lunar surface and return a payload of soil and rocks to Earth. The spacecraft consists of four components: an orbiter, a lander, an ascender, and a return capsule. Once it reaches the moon, the lander will touch down in the northern highlands and Ocean Storms region. The ascender will then drill into the surface and collect approximately 2 kilograms of material before blasting off from the moon's surface to rendezvous with the orbiter in lunar orbit. This delicate celestial dance requires precision timing and autonomous navigation to ensure the samples are safely transferred back for the journey home. "The mission is a critical step in our exploration of the moon," said Zhang Kejian, head of the China National Space Administration. "By retrieving these samples, we hope to gain deeper insights into the volcanic activity of the moon and the evolution of the solar system." The success of this mission would make China the third nation to bring back lunar material, following the United States' Apollo missions and the former Soviet Union's Luna probes, the latter of which last returned samples in 1976. The mission is scheduled to last roughly 23 days. After the samples are collected and transferred, the return capsule will detach from the orbiter and plummet through Earth's atmosphere, aiming for a landing in Inner Mongolia.
+\paragraph{Text G.} China has launched an ambitious mission to retrieve the first lunar samples in over 40 years, marking a significant leap in the country's space capabilities. The Chang'e 5 spacecraft lifted off on Monday from the Wenchang Space Launch Site in Hainan province, propelled by a powerful Long March 5 rocket. This mission represents the most complex undertaking in the history of the China National Space Administration, aiming to land a probe on the lunar surface and return a payload of soil and rocks to Earth. The spacecraft consists of four components: an orbiter, a lander, an ascender, and a return capsule. Once it reaches the moon, the lander will touch down in the northern highlands and Ocean Storms region. The ascender will then drill into the surface and collect approximately 2 kilograms of material before blasting off from the moon's surface to rendezvous with the orbiter in lunar orbit. This delicate celestial dance requires precision timing and autonomous navigation to ensure the samples are safely transferred back for the journey home. ``The mission is a critical step in our exploration of the moon,'' said Zhang Kejian, head of the China National Space Administration. ``By retrieving these samples, we hope to gain deeper insights into the volcanic activity of the moon and the evolution of the solar system.'' The success of this mission would make China the third nation to bring back lunar material, following the United States' Apollo missions and the former Soviet Union's Luna probes, the latter of which last returned samples in 1976. The mission is scheduled to last roughly 23 days. After the samples are collected and transferred, the return capsule will detach from the orbiter and plummet through Earth's atmosphere, aiming for a landing in Inner Mongolia.
 
-\paragraph{Key.} A: Claude Haiku 5.5; B: GPT-6 Luna; C: Qwen 3.8 27B; D: Gemma 4 26B-A4B; E: Qwen 3.6 35B-A3B; F: Human (BBC News); G: Gemma 4 31B.
+\paragraph{Solution.} A: Claude Haiku 5.5; B: GPT-6 Luna; C: Qwen 3.8 27B; D: Gemma 4 26B-A4B; E: Qwen 3.6 35B-A3B; F: Human (BBC News); G: Gemma 4 31B.
 }
 
 \end{document}
