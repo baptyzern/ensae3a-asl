@@ -143,9 +143,9 @@ Our two main measures are the ROC AUC and the detection rate at the threshold wh
 
 % \todo Nos deux mesures principales sont l'AUC et le taux de détection quand au plus 5\,\% des humains sont accusés à tort. Elles ne dépendent ni du seuil de 0,5, ni de la part d'IA dans le corpus.
 
-\paragraph{Penalised logit.} The first model is a binary logistic regression, the most interpretable of the four. Let $x \in \mathbb{R}^{p}$ be the standardized features and $y \in \{0, 1\}$ the label (1 = AI). The model estimates
+\paragraph{Penalised logit.} The first model is a binary logistic regression, the most interpretable of the four. Denote $x \in \mathbb{R}^{p}$ the standardized features and $y \in \{0, 1\}$ the dummay equal to 1 when a text is AI-generated. The model estimates
 $$\Pr(y = 1 \mid x) = \frac{1}{1 + \exp\left(-(\beta_0 + \beta^\top x)\right)},$$
-by minimizing the log-loss plus an $L_2$ penalty on $\beta$ with the default strength $C = 1$. Because the features are standardized, the penalty applies to comparable coefficients.
+by minimizing the log-loss plus an $L_2$ penalty on $\beta$ with the default strength $C = 1$. The features standardization allow the penalty to apply to comparable coefficients.
 
 % \todo C'est la méthode interprétable. Écrire le modèle et la pénalité L2 (paramètre par défaut, $C=1$).
 
@@ -153,8 +153,7 @@ by minimizing the log-loss plus an $L_2$ penalty on $\beta$ with the default str
 
 % \todo C'est une méthode d'ensemble par bagging : 500 arbres, au moins 2 textes par feuille, $\sqrt{p}$ variables tirées à chaque nœud.
 
-\paragraph{XGBoost model.} The third model is a gradient-boosting ensemble. Trees of depth 4
-are added one after the other, and each new tree is fitted to correct the errors of the ensemble so far.
+\paragraph{XGBoost model.} The third model is a gradient-boosting ensemble. Trees of depth four are added sequentially, and each additional tree is fitted to correct the errors of the ensemble so far.
 
 % \todo C'est une méthode d'ensemble par boosting : les arbres, de profondeur 4, sont ajoutés l'un après l'autre pour corriger les erreurs des précédents.
 
@@ -220,9 +219,9 @@ Figure~\ref{fig:sentences} shows how performance varies with the number of sente
 \end{figure}
 
 With the first sentence only, the AUC of XGBoost is 0.74 when it is fitted on whole texts, but 0.86 when it is fitted on first sentences. 
-Likewise, all models perform better when training and test texts have the same length: part of the drop thus comes from the change in format, not from a lack of information. 
+Similarly, all models perform better when training and test texts have the same length. Part of the lower performance thus probably comes from the change in format rather than from a lack of information. 
 
-These differences tend to vanish after six sentences, and XGBoost almost reaches its maximum AUC with four (0.964). 
+These differences tend to disappear after six sentences, and XGBoost almost reaches its maximum AUC with four (0.964). 
 Short texts are therefore harder, but usable if the model is trained on texts of similar length.
 
 % \todo Avec une seule phrase, l'AUC de XGBoost est de 0,74 s'il est entraîné sur des textes entiers, et de 0,86 s'il est entraîné sur une phrase (figure~\ref{fig:sentences}).
@@ -320,12 +319,12 @@ All texts share the title ``Chinese spacecraft sets off on Moon sample quest'' a
 \paragraph{Solution.} A: Claude Haiku 5.5; B: GPT-6 Luna; C: Qwen 3.8 27B; D: Gemma 4 26B-A4B; E: Qwen 3.6 35B-A3B; F: Human (BBC News); G: Gemma 4 31B.
 }
 
-\section{Coefficients of the logistic regression}
+\section{Coefficients of the logit}
 \label{app:coefficients}
 
 \begin{table}[htbp]
 \centering
-\caption{Coefficients of the penalized logistic regression}
+\caption{Coefficients of the penalized logit}
 \label{tab:coefficients}
 \footnotesize
 \input{output/tables/logit_coefficients.tex}
