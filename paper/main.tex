@@ -56,7 +56,7 @@ Our corpus contains 13,992 news paragraphs in French and English: 2,003 were wri
 
 \paragraph{Human texts.} The English texts are BBC News articles published between 2017 and 2021, and the French ones come from \emph{Le Monde} articles published between 2012 and 2018. Both periods end before 2022, so that no text could have been written with an LLM. These texts cover six topics, defined by the section of the newspaper to which they belong: economy, politics, health, science, culture and sport. For each source, we randomly draw 167 articles per topic and cut each article to its first 150 to 300 words, at the end of a paragraph or of a sentence. The English paragraphs are 273 words long on average, and the French ones 264 words. We further clean the raw articles in order to prevent a classifier from recognizing traces rather than the ``style'' of a human, and drop photo captions or press-agency credits, and links to other articles. One French text, which was in fact a photo caption, is excluded along with its counterparts.
 
-\paragraph{LLMs.} Table~\ref{tab:models} lists the six LLMs we use: four of them are open-weight models of different sizes, and two are commercial models. Haiku 5.5 has 29 fewer texts than the others, because it refused to write what it considered as fake news about real people.
+\paragraph{LLMs.} Table~\ref{tab:models} lists the six LLMs we use: four of them are open-weight models of different sizes, and two are commercial models. Haiku 5.5 has 29 fewer texts than the others, because it refused to write what it considered fake news about real people.
 
 \begin{table}[htbp]
 \centering
@@ -83,7 +83,16 @@ Model & Developer & Infrastructure \\
 
 \paragraph{Prompt.} Each model receives the instruction to act as a journalist and to write the beginning of a news article, with the title, topic, and publication date of the corresponding human article. The prompt asks for an article written ``as it would have been published that day'', which avoids anachronisms such as a pandemic in 2017. It also asks for quotes, figures, dates and places, as in real news, and for plain paragraphs.\footnote{LLMs often end with a concluding sentence. The prompt therefore asks for 150 words more than the human paragraph, and the answer is cut at the end of the sentence that makes it closest to the required length. } Appendix~\ref{app:prompt} gives the full prompt, and Appendix~\ref{app:examples} displays a human paragraph and its AI counterparts that is among the hardest to distinguish.
 
-A human text and its counterparts are always kept together, either in the training sample or in the test sample (Section~\ref{sec:methods}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=17cm]{output/figures/feature_gaps.pdf}
+\caption{Gap between AI and human texts, by feature}
+\label{fig:features}
+\begin{minipage}{\textwidth}
+\footnotesize \emph{Notes:} For each feature, mean of the AI texts minus mean of the human texts, in standard deviations of the human texts of the same language. Each grey point is one LLM, and each coloured point is the mean of the six LLMs.
+\end{minipage}
+\end{figure*}
 
 \paragraph{Features.}
 We build nineteen features from the corpus, along four dimensions:
@@ -98,16 +107,6 @@ All these variables are used as predictors, as well as the language of the text.
 
 Figure~\ref{fig:features} compares the AI and human texts on each feature. Four punctuation features (in red) partly reflect the habits of a newspaper: 74\% of the \emph{Le Monde} texts contain a parenthesis, against 30\% of their counterparts by GPT-6 Luna. We therefore also train the models without these four features.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=17cm]{output/figures/feature_gaps.pdf}
-\caption{Gap between AI and human texts, by feature}
-\label{fig:features}
-\begin{minipage}{\textwidth}
-\footnotesize \emph{Notes:} For each feature, mean of the AI texts minus mean of the human texts, in standard deviations of the human texts of the same language. A grey point is one LLM, and a coloured point is the mean of the six LLMs.
-\end{minipage}
-\end{figure*}
-
 \section{Methods}
 \label{sec:methods}
 
@@ -117,71 +116,98 @@ Based on our nineteen features and on the language of the text, we fit four diff
 
 \paragraph{Sample split and class weights.}
 
-\todo Le découpage garde un quart des groupes pour le test (3\,499 textes, dont 501 humains), avec la même répartition par langue et par thème que l'entraînement.
+Before fitting any model, we split the data into a training set (75\% of the data) and a testing set (the remaining), with a stratification on language and theme. This split is done on the text ids, so that a human text and its AI counterparts belong to the same set. In total, 10,493 texts are used to train the model, while 3,499 are dedicated to testing them. 
 
-\todo Six textes sur sept sont écrits par une IA. Les quatre modèles donnent donc le même poids total aux deux classes.
+% \todo Le découpage garde un quart des groupes pour le test (3\,499 textes, dont 501 humains), avec la même répartition par langue et par thème que l'entraînement.
 
-\todo Les variables sont centrées et réduites sur l'échantillon d'entraînement uniquement.
+To counteract the imbalance of the dataset (out of seven texts, six are written by AI), we weight the two classes so that they contribute equally to the training loss. A human text receives a weight of about 3.5 and an AI text a weight of about 0.58, a ratio of six. Logistic regression and random forest use the \texttt{class\_weight} option of scikit-learn (balanced and \texttt{balanced\_subsample}); XGBoost and the neural network receive the same weights as sample weights. These weights are only used during the fitting process.
+
+% \todo Six textes sur sept sont écrits par une IA. Les quatre modèles donnent donc le même poids total aux deux classes.
+
+Besides feature construction as introduced in Section \ref{sec:data}, all the features are standardized using the mean and standard deviation computed on the training sample.
+
+% \todo Les variables sont centrées et réduites sur l'échantillon d'entraînement uniquement.
 
 \paragraph{Evaluation criteria.}
 
-\todo Un classifieur qui répond toujours ``IA'' atteint déjà 86\,\% d'exactitude et un F1 de 0,92. Ces deux mesures disent donc peu de chose ici.
+A naive classifier that always predicts that a text is written by AI would have an accuracy of 86\% and an F1 score of 0.92, because six texts out of seven are written by an LLM. These two metrics therefore say little in our setting.
+% \todo Un classifieur qui répond toujours ``IA'' atteint déjà 86\,\% d'exactitude et un F1 de 0,92. Ces deux mesures disent donc peu de chose ici.
 
-\todo L'erreur la plus grave est d'accuser un humain à tort. Définir le taux de fausses accusations (FPR) et le taux de détection (TPR), avec leurs formules.
+The most harmful error is to accuse a human text of being written by AI. We take AI texts as the positive class and define
+$$TPR = \frac{TP}{TP + FN}, \qquad FPR = \frac{FP}{FP + TN},$$
+where the true positive rate is the detection rate (the share of AI texts flagged) and the false positive rate is the false accusation rate (the share of human texts flagged).
 
-\todo Nos deux mesures principales sont l'AUC et le taux de détection quand au plus 5\,\% des humains sont accusés à tort. Elles ne dépendent ni du seuil de 0,5, ni de la part d'IA dans le corpus.
+% \todo L'erreur la plus grave est d'accuser un humain à tort. Définir le taux de fausses accusations (FPR) et le taux de détection (TPR), avec leurs formules.
 
-\paragraph{Penalized logit.}
+Our two main measures are the ROC AUC and the detection rate at the threshold where at most 5\% of human texts are falsely accused. Neither depends on the threshold of 0.5 or on the share of AI texts in the corpus. We also report accuracy, the F1 score of the AI class and the false accusation rate at the default threshold of 0.5.
 
-\todo C'est la méthode interprétable. Écrire le modèle et la pénalité L2 (paramètre par défaut, $C=1$).
+% \todo Nos deux mesures principales sont l'AUC et le taux de détection quand au plus 5\,\% des humains sont accusés à tort. Elles ne dépendent ni du seuil de 0,5, ni de la part d'IA dans le corpus.
 
-\paragraph{Random forest.}
+\paragraph{Penalised logit.} The first model is a binary logistic regression, the most interpretable of the four. Let $x \in \mathbb{R}^{p}$ be the standardized features and $y \in \{0, 1\}$ the label (1 = AI). The model estimates
+$$\Pr(y = 1 \mid x) = \frac{1}{1 + \exp\left(-(\beta_0 + \beta^\top x)\right)},$$
+by minimizing the log-loss plus an $L_2$ penalty on $\beta$ with the default strength $C = 1$. Because the features are standardized, the penalty applies to comparable coefficients.
 
-\todo C'est une méthode d'ensemble par bagging : 500 arbres, au moins 2 textes par feuille, $\sqrt{p}$ variables tirées à chaque nœud.
+% \todo C'est la méthode interprétable. Écrire le modèle et la pénalité L2 (paramètre par défaut, $C=1$).
 
-\paragraph{XGBoost model.}
+\paragraph{Random forest.} The second model is a bagging ensemble of 500 decision trees, with at least two texts per leaf.
 
-\todo C'est une méthode d'ensemble par boosting : les arbres, de profondeur 4, sont ajoutés l'un après l'autre pour corriger les erreurs des précédents.
+% \todo C'est une méthode d'ensemble par bagging : 500 arbres, au moins 2 textes par feuille, $\sqrt{p}$ variables tirées à chaque nœud.
 
-\paragraph{Neural network.}
+\paragraph{XGBoost model.} The third model is a gradient-boosting ensemble. Trees of depth 4
+are added one after the other, and each new tree is fitted to correct the errors of the ensemble so far.
 
-\todo C'est un perceptron avec deux couches cachées de 64 et 32 neurones et une activation ReLU. Il surapprend : son exactitude est de 100\,\% à l'entraînement et de 93\,\% au test.
+% \todo C'est une méthode d'ensemble par boosting : les arbres, de profondeur 4, sont ajoutés l'un après l'autre pour corriger les erreurs des précédents.
 
-\todo Pour tous les modèles : les hyperparamètres sont fixés à la main pour l'instant. À compléter si on fait la validation croisée.
+\paragraph{Neural network.} The fourth model is a multilayer perceptron with two hidden layers of 64 and 32 neurons and ReLU activations, trained with the Adam optimiser for at most 300 iterations, with the default $L_2$ penalty of scikit-learn.
+
+% \todo C'est un perceptron avec deux couches cachées de 64 et 32 neurones et une activation ReLU. Il surapprend : son exactitude est de 100\,\% à l'entraînement et de 93\,\% au test.
+
+\paragraph{Hyperparameters.} When unspecified, the default values of hyperparameters, as they are defined by scikit-learn 1.9.1 and xgboost 3.4.1, were used.
 
 \section{Results}
 \label{sec:results}
 
-\paragraph{Comparison of the four models.}
-
-\begin{table}[htbp]
+\begin{table*}[htbp]
 \centering
 \caption{Performance of the four models on the test sample}
 \label{tab:results}
 \footnotesize
 \setlength{\tabcolsep}{2pt}
 \input{output/tables/models.tex}
-\begin{minipage}{\columnwidth}
+\begin{minipage}{\textwidth}
 \vspace{3pt}
 \footnotesize \emph{Notes:} Test sample of 3,499 texts, of which 501 are human. Detection: share of AI texts detected when at most 5\% of the human texts are wrongly flagged (5\% FPR). False accusations: share of human texts classified as AI. ``Always AI'' classifies every text as AI. RF: random forest; XGB: XGBoost; MLP: multilayer perceptron.
 \end{minipage}
-\end{table}
+\end{table*}
 
-\todo La table~\ref{tab:results} compare les quatre modèles. XGBoost et la forêt aléatoire sont presque à égalité en AUC (0,975 et 0,973). Le logit (0,962) est proche, avec un modèle plus simple.
+\paragraph{Comparison of the four models.}
 
-\todo À 5\,\% de fausses accusations, XGBoost détecte 90\,\% des textes d'IA, et le logit 79\,\%.
+% \todo La table~\ref{tab:results} compare les quatre modèles. XGBoost et la forêt aléatoire sont presque à égalité en AUC (0,975 et 0,973). Le logit (0,962) est proche, avec un modèle plus simple.
 
-\todo Au seuil de 0,5, la forêt aléatoire accuse 27\,\% des humains à tort, contre 11\,\% pour le logit, alors que son exactitude est meilleure. C'est le bon exemple pour justifier nos critères.
+% \todo À 5\,\% de fausses accusations, XGBoost détecte 90\,\% des textes d'IA, et le logit 79\,\%.
 
-\todo Les résultats sont proches dans les deux langues : pour XGBoost, l'AUC est de 0,975 en anglais et en français.
+% \todo Au seuil de 0,5, la forêt aléatoire accuse 27\,\% des humains à tort, contre 11\,\% pour le logit, alors que son exactitude est meilleure. C'est le bon exemple pour justifier nos critères.
+
+% \todo Les résultats sont proches dans les deux langues : pour XGBoost, l'AUC est de 0,975 en anglais et en français.
+
+Table~\ref{tab:results} shows that XGBoost and the random forest are almost tied in AUC (0.975 and 0.973), with the penalized logit close behind (0.962) despite being a simpler model. 
+
+The gap widens when at most 5\% of the human texts may be falsely accused: XGBoost then detects 90\% of the AI texts, against 79\% for the logit. 
+
+At the default threshold of 0.5, the random forest has a better accuracy than the logit (94.4\% against 90.2\%) but falsely accuses 27\% of the human texts, against 11\%. Accuracy alone would hide this trade-off. The multilayer perceptron overfits, with an accuracy of 100\% on the training set and 93\% on the test set. 
+
+Performance does not depend on the language: the AUC of XGBoost is 0.975 in both English and French.
 
 \paragraph{Style of the author or of the newspaper?}
+Without the four punctuation features, the AUC of XGBoost drops from 0.975 to 0.946, and its detection rate at 5\% false accusations drops from 90\% to 76\%. The models therefore rely in part on the typographic habits of the BBC and of \emph{Le Monde}, but not only on them. 
 
-\todo Sans les quatre variables de ponctuation, l'AUC de XGBoost passe de 0,975 à 0,946, et sa détection de 90\,\% à 76\,\%. Les modèles reconnaissent donc en partie les habitudes typographiques de la BBC et du \emph{Monde}.
+Among the other features (Figure~\ref{fig:features}), AI texts generally use longer and more unique words, with larger gaps in English than in French.
 
-\todo Commenter la figure~\ref{fig:features} : les IA emploient plus de mots longs et de mots uniques. Les écarts sont plus nets en anglais qu'en français.
+% \todo Sans les quatre variables de ponctuation, l'AUC de XGBoost passe de 0,975 à 0,946, et sa détection de 90\,\% à 76\,\%. Les modèles reconnaissent donc en partie les habitudes typographiques de la BBC et du \emph{Monde}.
+% \todo Commenter la figure~\ref{fig:features} : les IA emploient plus de mots longs et de mots uniques. Les écarts sont plus nets en anglais qu'en français.
 
 \paragraph{Short texts.}
+Figure~\ref{fig:sentences} shows how performance varies with the number of sentences used to train and to test the models.
 
 \begin{figure}[htbp]
 \centering
@@ -193,13 +219,20 @@ Based on our nineteen features and on the language of the text, we fit four diff
 \end{minipage}
 \end{figure}
 
-\todo Avec une seule phrase, l'AUC de XGBoost est de 0,74 s'il est entraîné sur des textes entiers, et de 0,86 s'il est entraîné sur une phrase (figure~\ref{fig:sentences}).
+With the first sentence only, the AUC of XGBoost is 0.74 when it is fitted on whole texts, but 0.86 when it is fitted on first sentences. 
+Likewise, all models perform better when training and test texts have the same length: part of the drop thus comes from the change in format, not from a lack of information. 
 
-\todo Une partie de la baisse vient donc du changement de format entre l'entraînement et le test, et pas du manque d'information.
+These differences tend to vanish after six sentences, and XGBoost almost reaches its maximum AUC with four (0.964). 
+Short texts are therefore harder, but usable if the model is trained on texts of similar length.
 
-\todo Quand il est entraîné sur le bon format, XGBoost atteint presque son maximum dès 4 phrases (0,964). Comparer avec le minimum de 50 mots de Pangram cité en introduction.
+% \todo Avec une seule phrase, l'AUC de XGBoost est de 0,74 s'il est entraîné sur des textes entiers, et de 0,86 s'il est entraîné sur une phrase (figure~\ref{fig:sentences}).
+% \todo Une partie de la baisse vient donc du changement de format entre l'entraînement et le test, et pas du manque d'information.
+% \todo Quand il est entraîné sur le bon format, XGBoost atteint presque son maximum dès 4 phrases (0,964). Comparer avec le minimum de 50 mots de Pangram cité en introduction.
 
 \paragraph{LLMs unseen in training.}
+
+Finally, we compare the share of AI texts detected depending on whether the LLM was seen during
+training (Figure~\ref{fig:unseen}). 
 
 \begin{figure}[htbp]
 \centering
@@ -210,27 +243,41 @@ Based on our nineteen features and on the language of the text, we fit four diff
 \footnotesize \emph{Notes:} Share of the test texts of each LLM detected when at most 5\% of the human texts are wrongly flagged (5\% FPR). For the red triangles, the model is trained without the texts of this LLM.
 \end{minipage}
 \end{figure}
+ 
+For XGBoost, the detection rate at 5\% false accusations falls from 75\% to 41\% for GPT-6 Luna, and from 80\% to 67\% for Qwen 3.8. 
+The drop is 4 points for Haiku 5.5, and at most 2 points for the two Gemma models and for Qwen 3.6.
+A high detection rate on known LLMs thus does not guarantee the same on a new one.
 
-\todo XGBoost détecte 75\,\% des textes de GPT-6 Luna s'il l'a vu à l'entraînement, et 41\,\% sinon (figure~\ref{fig:unseen}). La baisse est de 13 points pour Qwen 3.8 et de 4 points pour Haiku 5.5.
+% \todo XGBoost détecte 75\,\% des textes de GPT-6 Luna s'il l'a vu à l'entraînement, et 41\,\% sinon (figure~\ref{fig:unseen}). La baisse est de 13 points pour Qwen 3.8 et de 4 points pour Haiku 5.5.
 
-\todo La baisse ne dépasse pas 2 points pour les deux Gemma et Qwen 3.6. Une explication à discuter : les autres modèles de l'entraînement leur ressemblent.
+% \todo La baisse ne dépasse pas 2 points pour les deux Gemma et Qwen 3.6. Une explication à discuter : les autres modèles de l'entraînement leur ressemblent.
 
-\todo Piste pour GPT-6 Luna : 74 de ses textes partagent au moins 12 mots consécutifs avec l'article humain, contre 6 à 17 pour les autres LLM. Il a peut-être mémorisé certains articles.
+Two explanations are open. 
+The large drop for GPT-6 Luna may come from memorization: some of its texts share long word sequences with their human source article\footnote{74 texts generated though GPT-6 Luna actually share at least twelve consecutive words with its human counterparts, while this is only true for 6 to 17 texts from other LLMs.}. 
+The small drops for the other LLMs may come from their resemblance to the other models in the training set, a hypothesis we do not test here. 
+This brings to mind the RAID benchmark of \citet{dugan2024raid}, cited in the introduction.
 
-\todo Faire le lien avec \citet{dugan2024raid}, cité en introduction.
+% \todo Piste pour GPT-6 Luna : 74 de ses textes partagent au moins 12 mots consécutifs avec l'article humain, contre 6 à 17 pour les autres LLM. Il a peut-être mémorisé certains articles.
+
+% \todo Faire le lien avec \citet{dugan2024raid}, cité en introduction.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-\todo Répondre à la question : avec dix-neuf variables simples, XGBoost atteint une AUC de 0,975.
+Classical methods perform well on this task: with nineteen simple features and no hyperparameter optimization, XGBoost reaches an AUC of 0.975, in French as in English. 
+This performance is weaker on very short texts and, for some LLMs, on models unseen in training, and it partly relies on the typographic habits of two newspapers.
+% \todo Répondre à la question : avec dix-neuf variables simples, XGBoost atteint une AUC de 0,975.
+% \todo Choisir un modèle et le justifier : XGBoost pour la performance, ou le logit pour l'interprétation.
 
-\todo Choisir un modèle et le justifier : XGBoost pour la performance, ou le logit pour l'interprétation.
+In practice, such a detector should not be used on its own to accuse someone. 
+A stricter decision threshold limits false accusations, but more AI texts then go undetected.
+% \todo Message pratique : un tel détecteur se trompe trop souvent pour accuser quelqu'un, surtout sur un texte court ou face à un LLM récent.
 
-\todo Limites : un seul journal par langue, des articles de presse uniquement, un seul prompt et un seul découpage entre entraînement et test.
+Our results are limited to news articles, with one newspaper per language, a single prompt and a single train/test split. Natural extensions are to tune the hyperparameters by cross-validation, to vary the training sample size and the topics, and to study which features drive the predictions.
 
-\todo Message pratique : un tel détecteur se trompe trop souvent pour accuser quelqu'un, surtout sur un texte court ou face à un LLM récent.
+% \todo Limites : un seul journal par langue, des articles de presse uniquement, un seul prompt et un seul découpage entre entraînement et test.
 
-\todo Suites possibles : choisir les hyperparamètres par validation croisée, étudier la taille d'entraînement et les thèmes.
+% \todo Suites possibles : choisir les hyperparamètres par validation croisée, étudier la taille d'entraînement et les thèmes.
 
 
 { \bibliographystyle{aer} \setlength{\bibsep}{4pt}
