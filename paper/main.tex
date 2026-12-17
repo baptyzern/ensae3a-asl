@@ -162,7 +162,7 @@ are added one after the other, and each new tree is fitted to correct the errors
 
 % \todo C'est un perceptron avec deux couches cachées de 64 et 32 neurones et une activation ReLU. Il surapprend : son exactitude est de 100\,\% à l'entraînement et de 93\,\% au test.
 
-\paragraph{Hyperparameters.} When unspecified, the default values of hyperparameters, as they are defined by scikit-learn 1.9.1 and xgboost 3.4.1, were used.
+\paragraph{Hyperparameters.} When unspecified, the default values of hyperparameters, as they are defined by scikit-learn 1.9.1 and xgboost 3.4.1, were used. We did not tune them: our approach is exploratory, and a search by grouped cross-validation could improve every model.
 
 \section{Results}
 \label{sec:results}
@@ -252,10 +252,7 @@ A high detection rate on known LLMs thus does not guarantee the same on a new on
 
 % \todo La baisse ne dépasse pas 2 points pour les deux Gemma et Qwen 3.6. Une explication à discuter : les autres modèles de l'entraînement leur ressemblent.
 
-Two explanations are open. 
-The large drop for GPT-6 Luna may come from memorization: some of its texts share long word sequences with their human source article\footnote{74 texts generated though GPT-6 Luna actually share at least twelve consecutive words with its human counterparts, while this is only true for 6 to 17 texts from other LLMs.}. 
-The small drops for the other LLMs may come from their resemblance to the other models in the training set, a hypothesis we do not test here. 
-This brings to mind the RAID benchmark of \citet{dugan2024raid}, cited in the introduction.
+One could expect memorization to explain the drop for GPT-6 Luna: 74 of its texts share at least twelve consecutive words with their human source article, against 6 to 17 for the other LLMs. Yet only 21 of its 501 test texts do, and the detection of the 480 others falls just as much, from 75\% to 42\%. A possible explanation is that the three LLMs whose detection falls most (GPT-6 Luna, Qwen 3.8 and Haiku 5.5) are also those whose texts are closest to the human ones on average (Figure~\ref{fig:features}): when one of them is left out, the training sample holds fewer AI texts that look as human as its own. This is in line with the RAID benchmark of \citet{dugan2024raid}, where detectors generalize poorly to unseen LLMs.
 
 % \todo Piste pour GPT-6 Luna : 74 de ses textes partagent au moins 12 mots consécutifs avec l'article humain, contre 6 à 17 pour les autres LLM. Il a peut-être mémorisé certains articles.
 
@@ -322,5 +319,20 @@ All texts share the title ``Chinese spacecraft sets off on Moon sample quest'' a
 
 \paragraph{Solution.} A: Claude Haiku 5.5; B: GPT-6 Luna; C: Qwen 3.8 27B; D: Gemma 4 26B-A4B; E: Qwen 3.6 35B-A3B; F: Human (BBC News); G: Gemma 4 31B.
 }
+
+\section{Coefficients of the logistic regression}
+\label{app:coefficients}
+
+\begin{table}[htbp]
+\centering
+\caption{Coefficients of the penalized logistic regression}
+\label{tab:coefficients}
+\footnotesize
+\input{output/tables/logit_coefficients.tex}
+\begin{minipage}{\columnwidth}
+\vspace{3pt}
+\footnotesize \emph{Notes:} Coefficients of the logit of Table~\ref{tab:results}, fitted on the training sample, with and without the four punctuation features. The features are standardized: a coefficient is the change in the log-odds that a text was written by an LLM when the feature increases by one standard deviation, the other features held fixed. Both models also include the language of the text and an intercept, which are not shown. The $L_2$ penalty shrinks the coefficients towards zero, and correlated features, such as word length and the share of long words, share their effect.
+\end{minipage}
+\end{table}
 
 \end{document}
