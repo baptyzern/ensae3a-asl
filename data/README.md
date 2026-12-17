@@ -16,7 +16,8 @@ data/
 │   └── generations/<model>.jsonl  one log per generator, one line per API call: prompt, raw output, tokens, status
 └── features/                      written by codes/3_create_features.py
     ├── sentences.parquet          one row per sentence: spaCy counts and lemmas (cache of the annotation)
-    └── features.parquet           one row per text and per prefix of its first k sentences: the features
+    ├── features.parquet           one row per text and per prefix of its first k sentences: the features
+    └── overlap.parquet            one row per AI text: longest run of words shared with its human text (codes/4_text_overlap.py)
 ```
 
 The texts are stored as their sources wrote them. `load_corpus` (`codes/functions.py`)

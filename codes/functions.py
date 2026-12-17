@@ -1,20 +1,23 @@
 """
 Hold the functions shared by the numbered scripts and the notebook.
 
-The module has seven sections:
+The module has eight sections:
     TEXT NORMALISATION  normalise, word_count and normalise_typography, applied identically to
                         human and AI texts
     SENTENCES           split_sentences, the sentence table and the sentence-prefix views
     HUMAN TEXTS         trim and looks_clean, the cleaning rules of the BBC and Le Monde articles
     CORPUS              load_corpus, which reads data/texts/ into one DataFrame
+    OVERLAP             longest_shared_run, the longest run of words an AI text shares with its
+                        human counterpart
     GENERATORS          call_generator and the clients of the OpenAI-compatible APIs, Gemini and
                         Anthropic
     ANNOTATION          get_nlp and annotate, which tag every sentence with spaCy
     FEATURES            the stylometric features: counts per sentence, summed over the first k
                         sentences, then turned into rates
 
-It is imported by 1_build_human_corpus.py, 2_generate_ai_texts.py, 3_create_features.py and the
-notebook, with `from functions import ...` once codes/ is on the import path.
+It is imported by 1_build_human_corpus.py, 2_generate_ai_texts.py, 3_create_features.py,
+4_text_overlap.py and the notebook, with `from functions import ...` once codes/ is on the import
+path.
 """
 
 import http.client
@@ -586,6 +589,31 @@ def load_corpus(typography: bool = True) -> pd.DataFrame:
             n_words=pd.col("text").map(word_count),
         )
     return corpus.loc[:, CORPUS_COLUMNS].reset_index(drop=True)
+
+
+# OVERLAP ------------------------------------------------------------------------------------------
+#
+# An AI text that shares a long run of consecutive words with its human counterpart has probably
+# recalled the published article rather than written a new one. Words are compared in lower case,
+# without punctuation, so that a quote copied with other quotation marks still counts.
+
+
+def longest_shared_run(text: str, other: str) -> int:
+    """Return the number of words in the longest run of consecutive words shared by two texts."""
+    words = re.findall(r"\w+", text.lower())
+    other_words = re.findall(r"\w+", other.lower())
+    positions: dict[str, list[int]] = {}
+    for j, word in enumerate(other_words):
+        positions.setdefault(word, []).append(j)
+    # run[j + 1]: length of the shared run that ends at the current word of text and at word j of
+    # other (longest common substring, computed word by word).
+    longest = 0
+    previous: dict[int, int] = {}
+    for word in words:
+        current = {j + 1: previous.get(j, 0) + 1 for j in positions.get(word, [])}
+        longest = max([longest, *current.values()])
+        previous = current
+    return longest
 
 
 # GENERATORS ---------------------------------------------------------------------------------------

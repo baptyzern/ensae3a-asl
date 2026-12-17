@@ -30,6 +30,7 @@ from functions import (  # noqa: E402
     annotate,
     compute_features,
     cut_to_length,
+    longest_shared_run,
     looks_clean,
     looks_like_refusal,
     normalise,
@@ -245,6 +246,26 @@ class TestCutToLength(unittest.TestCase):
         self.assertIsNone(cut_to_length("", 5, 1, 20))
         self.assertIsNone(cut_to_length("one long sentence without a break of any kind", 5, 1, 5))
         self.assertIsNone(cut_to_length(self.TEXT, 100, 20, 30))
+
+
+class TestLongestSharedRun(unittest.TestCase):
+    """The longest run of consecutive words that an AI text shares with its human counterpart."""
+
+    def test_copied_quote_is_found(self) -> None:
+        """Count the words of a copied quote, whatever the case and the punctuation."""
+        human = 'He said: "We will win the next election." Then he left.'
+        ai = "Speaking on Monday, he said that we will WIN the next election, before leaving."
+        self.assertEqual(longest_shared_run(ai, human), 6)
+
+    def test_scattered_words_do_not_count(self) -> None:
+        """Count only consecutive words: shared words in another order give runs of one."""
+        self.assertEqual(longest_shared_run("the cat saw a dog", "a dog saw the cat"), 2)
+        self.assertEqual(longest_shared_run("one two three", "three two one"), 1)
+
+    def test_no_shared_word_gives_zero(self) -> None:
+        """Return 0 when the texts share no word, or when one of them is empty."""
+        self.assertEqual(longest_shared_run("alpha beta", "gamma delta"), 0)
+        self.assertEqual(longest_shared_run("", "gamma delta"), 0)
 
 
 class TestSplitSentences(unittest.TestCase):

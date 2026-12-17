@@ -133,10 +133,10 @@ leaves out `llm_marker_rate`, `contraction_rate` and `connector_rate`.
 
 | Path | Content |
 |------|---------|
-| `codes/` | Numbered scripts, run in order (`0_config.py`, `1_build_human_corpus.py`, `2_generate_ai_texts.py`, `3_create_features.py`), and the functions they share with the notebook (`functions.py`: normalisation, sentences, cleaning rules of the human texts, corpus loading, API clients, spaCy annotation, features) |
+| `codes/` | Numbered scripts, run in order (`0_config.py`, `1_build_human_corpus.py`, `2_generate_ai_texts.py`, `3_create_features.py`, `4_text_overlap.py`), and the functions they share with the notebook (`functions.py`: normalisation, sentences, cleaning rules of the human texts, corpus loading, API clients, spaCy annotation, features) |
 | `data/texts/<source>/<text_id>.txt` | The corpus: `human/` and one folder per model, one text paragraph per file |
 | `data/metadata/` | `human.csv` (theme, title, origin of each human text), `generations/<model>.jsonl` (log of every API call) |
-| `data/features/` | `sentences.parquet` (counts and lemmas of every sentence, the spaCy cache), `features.parquet` (one row per text and per prefix of k sentences) |
+| `data/features/` | `sentences.parquet` (counts and lemmas of every sentence, the spaCy cache), `features.parquet` (one row per text and per prefix of k sentences), `overlap.parquet` (longest run of words each AI text shares with its human text) |
 | `notebooks/ensae3a_asl.ipynb` | The Colab notebook: reproduces every figure and table of the report |
 | `output/figures/`, `output/tables/` | Figures and tables written by the notebook |
 | `paper/` | Report: `main.tex`, bibliography in `references.bib` |
@@ -154,6 +154,7 @@ uv run python codes/2_generate_ai_texts.py --model gemma4-26b --workers 8  # ful
 uv run python codes/2_generate_ai_texts.py --model gemma4-31b --workers 20 # Gemini API
 uv run python codes/3_create_features.py --limit 20   # test run of the features, 20 text_ids
 uv run python codes/3_create_features.py              # features of the whole corpus
+uv run python codes/4_text_overlap.py                 # words each AI text shares with its human text
 ```
 
 `3_create_features.py` caches the spaCy annotation in `data/features/sentences.parquet`: a
