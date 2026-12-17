@@ -331,7 +331,7 @@ All texts share the title ``Chinese spacecraft sets off on Moon sample quest'' a
 \input{output/tables/logit_coefficients.tex}
 \begin{minipage}{\columnwidth}
 \vspace{3pt}
-\footnotesize \emph{Notes:} Coefficients of the logit of Table~\ref{tab:results}, fitted on the training sample, with and without the four punctuation features. The features are standardized: a coefficient is the change in the log-odds that a text was written by an LLM when the feature increases by one standard deviation, the other features held fixed. Both models also include the language of the text and an intercept, which are not shown. The $L_2$ penalty shrinks the coefficients towards zero, and correlated features, such as word length and the share of long words, share their effect.
+\footnotesize \emph{Notes:} Coefficients of the logit of Table~\ref{tab:results}, with and without the four punctuation features. A coefficient is the change in the log-odds that a text was written by an LLM for one more standard deviation of the feature, the others held fixed. The language and the intercept are not shown.
 \end{minipage}
 \end{table}
 
