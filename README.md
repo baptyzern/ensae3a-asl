@@ -51,7 +51,7 @@
 > 
 > - November 15, 2026: Deadline to form groups. Notify me by filling out this form:https://forms.gle/DKkfmxRJzkUhZqeX8 .
 > - November 30, 2026: Deadline to choose your dataset. Notify me by filling out this form:https://forms.gle/nATKLErgiuZsFSm77 .
-> - December 7, 2026: Deadline to select your presentation time (10 minutes + 5 minutes for Q&amp;A). Choose a time slot from this table:https://docs.google.com/spreadsheets/d/1JxhwXhTy8V8E5jh3La5964tnL-VZyasMb 3sR68JSn7E/edit?usp=sharing .
+> - December 7, 2026: Deadline to select your presentation time (10 minutes + 5 minutes for Q&amp;A). Choose a time slot from this table:https://docs.google.com/spreadsheets/d/1JxhwXhTy8V8E5jh3La5964tnL-VZyasMb3sR68JSn7E/edit?usp=sharing .
 > - December 23, 2026: Deadline to submit the report via this form: https://forms.gle/8i7od2i2ELejXtYG6
 
 ## Project: detecting LLM-generated texts
